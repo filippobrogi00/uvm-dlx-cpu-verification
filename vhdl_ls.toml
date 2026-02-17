@@ -1,0 +1,17 @@
+# File names are either absolute or relative to the parent folder of the
+# vhdl_ls.toml file and supports glob-style patterns.
+
+standard = "2008"
+
+[libraries]
+# Defines library DLX
+DLX.files = ['./src/*.vhd']
+
+[lsp]
+formatting = true
+hover = true
+symbols = true
+references = true
+completion = true
+diagnostics = true
+definition = true
