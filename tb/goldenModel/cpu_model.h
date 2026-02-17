@@ -88,10 +88,12 @@ typedef struct {
         uint32_t imm;
 
         // Controls
-        uint16_t ALU_opcode_t;
-        jump_t jmp_eqz_neqz;
-        bool writeRF;
-        bool useImm;
+        uint16_t        ALU_opcode_t;
+        jump_t          jmp_eqz_neqz;
+        bool            writeRF;
+        bool            useImm;
+        bool            writeMem;
+        bool            readMem;
 
         // Propagate old elem
         uint32_t nextPC;
@@ -113,6 +115,8 @@ pipeFetch_t *instruction_fetch(void *handle);
 // Will works as control unit too
 // Returns control useful for next pipes too
 pipeDecode_t* instruction_decode(void *handle, pipeFetch_t pipeFetch);
+
+pipeEx_t* instruction_exe(void *handle, pipeDecode_t pipeDecode) {
 
 // Execute one step
 void cpu_step(void* handle);

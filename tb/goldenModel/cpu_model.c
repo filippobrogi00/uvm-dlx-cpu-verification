@@ -35,7 +35,7 @@ pipeFetch_t *instruction_fetch(void *handle) {
         pipeFetch_t *pipeFetch;
         pipeFetch = (pipeFetch_t*)malloc(sizeof(pipeFetch_t));
         if(pipeFetch == NULL){
-                fprintf(stderr, "Failed to allocate memory for pipeDecode_ptr");
+                fprintf(stderr, "Failed to allocate memory for pipeFetch");
                 return NULL;
         }
         pipeFetch->instr = cpu->IRAM[cpu->pc];
@@ -66,11 +66,13 @@ pipeDecode_t* instruction_decode(void *handle, pipeFetch_t pipeFetch) {
         uint16_t                ALU_opcode   = FUNC_NOP;
         jump_t                  jmp_eqz_neqz = nop;
         bool                    writeRF          = false;
+        bool                    writeMem         = false;
+        bool                    readMem          = false;
         bool                    useImm           = false;
 
         pipeDecode = (pipeDecode_t*)malloc(sizeof(pipeDecode_t));
         if(pipeDecode == NULL){
-                fprintf(stderr, "Failed to allocate memory for pipeDecode_ptr");
+                fprintf(stderr, "Failed to allocate memory for pipeDecode");
                 return NULL;
         }
         memset(pipeDecode, 0, sizeof(pipeDecode_t));
@@ -82,7 +84,8 @@ pipeDecode_t* instruction_decode(void *handle, pipeFetch_t pipeFetch) {
         if (opcode == OPCODE_NOP) {
                 // Do nothing
                 return pipeDecode;
-        } else if (opcode == 0x00) {    // R-Type
+        } else if (opcode == 0x00) {
+                // R-Type
                 // | opcode (6) | rs1 (5) | rs2 (5) | rd (5) | func (11) |
 
                 rs1  = (instr >> (32-11)) & 0x1F;
@@ -101,7 +104,8 @@ pipeDecode_t* instruction_decode(void *handle, pipeFetch_t pipeFetch) {
                 // To make it simple, the ALU_opcode is the same as func
                 ALU_opcode = func;
 
-        } else if ((opcode & 0x2) == 0x1 || (opcode & 0x12) == 0x12) {  // J-Type
+        } else if ((opcode & 0x2) == 0x1 || (opcode & 0x12) == 0x12) {
+                // J-Type
                 // | opcode (6) | immediate (26) |
                 imm = instr & 0x03FFFFFF;
 
@@ -119,7 +123,7 @@ pipeDecode_t* instruction_decode(void *handle, pipeFetch_t pipeFetch) {
                                 break;
                         case OPCODE_JAL:
                                 jmp_eqz_neqz = jump_link;
-                                rd = 31;                                // Store the NPC to the register 31
+                                rd = 31;                                        // Store the NPC to the register 31
                                 writeRF = true;
                                 break;
                         case OPCODE_BEQZ:
@@ -133,7 +137,8 @@ pipeDecode_t* instruction_decode(void *handle, pipeFetch_t pipeFetch) {
                                 jmp_eqz_neqz = nop;
                                 break;
                 }
-        } else { // I-Type
+        } else {
+                // I-Type
                 // | opcode (6) | rs1 (5) | rd (5) | immediate (16) |
 
                 rs1 = (instr >> (32-11)) & 0x1F;
@@ -147,7 +152,8 @@ pipeDecode_t* instruction_decode(void *handle, pipeFetch_t pipeFetch) {
                 // Acces RF to read the registers
                 rs1_val = cpu->regs[rs1];
 
-                useImm = true;
+                useImm  = true;
+                writeRF = true;
 
                 // Get controls signal to use to the next steps
                 switch (opcode) {
@@ -211,7 +217,15 @@ pipeDecode_t* instruction_decode(void *handle, pipeFetch_t pipeFetch) {
                         case OPCODE_SGEUI:
                                 ALU_opcode = FUNC_SGEU;
                                 break;
-
+                        case OPCODE_LW:
+                                readMem = true;
+                                break;
+                        case OPCODE_SW:
+                                // The only I-Type instruction that doesn't
+                                // need to save into the registers
+                                writeRF  = false;
+                                writeMem = true;
+                                rs2_val = cpu->regs[rd];                // In case of a store, mem[rs1_val + offset] = rs2_val (R[rd])
                                 break;
                         default:
                                 // Should never goes here
@@ -231,7 +245,14 @@ pipeDecode_t* instruction_decode(void *handle, pipeFetch_t pipeFetch) {
         pipeDecode->ALU_opcode_t        = ALU_opcode;
         pipeDecode->writeRF             = writeRF;
         pipeDecode->useImm                      = useImm;
+        pipeDecode->writeMem            = writeMem;
+        pipeDecode->readMem                     = readMem;
         return pipeDecode;
+}
+
+
+pipeEx_t* instruction_exe(void *handle, pipeDecode_t pipeDecode) {
+
 }
 
 // Execute one step
@@ -256,4 +277,3 @@ uint32_t cpu_get_pc(void* handle) {
 void memory_destroy(void* handle) {
     free(handle);
 }
-
