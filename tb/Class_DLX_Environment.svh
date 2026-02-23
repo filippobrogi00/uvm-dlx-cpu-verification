@@ -1,5 +1,8 @@
 // Copyright (c) 2026 Filippo Brogi, Giuseppe Maganuco, Mateus Ferreira. All Rights Reserved.
 
+`ifndef CLASS_DLX_ENVIRONMENT_SVH
+`define CLASS_DLX_ENVIRONMENT_SVH
+
 /*
 * ENVIRONMENT:
   * Contains multiple reusable verification components
@@ -35,8 +38,7 @@ class Class_DLX_Environment extends uvm_env;
     // Create components
     dlx_agent = Class_DLX_Agent::type_id::create("dlx_agent", this);
     dlx_scoreboard = Class_DLX_Scoreboard::type_id::create("dlx_scoreboard", this);
-    dlx_coverage_tracker =
-        Class_DLX_CoverageTracker::type_id::create("dlx_coverage_tracker", this);
+    dlx_coverage_tracker = Class_DLX_CoverageTracker::type_id::create("dlx_coverage_tracker", this);
   endfunction : build_phase
 
   /*
@@ -60,3 +62,4 @@ endclass
 
 
 
+`endif  // CLASS_DLX_ENVIRONMENT_SVH

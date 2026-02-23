@@ -3,11 +3,11 @@
 #########################################################
 
 
-# @brief: removes comments from the specified file 
-# @params: $1 -> temporary file to process 
+# @brief: removes comments from the specified file
+# @params: $1 -> temporary file to process
 remove_comments() {
   tmpfile="$1"
-  
+
   # Remove single-line comments (// ...)
   sed -i 's://.*$::' "$tmpfile"
 
@@ -20,22 +20,22 @@ remove_comments() {
 }
 
 
-# @brief: removes tabs and spaces from the specified file 
-# @params: $1 -> temporary file to process 
+# @brief: removes tabs and spaces from the specified file
+# @params: $1 -> temporary file to process
 remove_emptychars() {
   tmpfile="$1"
-  
+
   # Remove leading and trailing whitespaces and tabs
   sed -i 's/^[ \t]*//;s/[ \t]*$//' "$tmpfile"
-  
+
   # Remove empty lines
   sed -i '/^$/d' "$tmpfile"
 
-  # Remove UNIX-style newlines 
-  tr -d '\n' < "$tmpfile" 
+  # Remove UNIX-style newlines
+  tr -d '\n' < "$tmpfile"
 
   # Remove Windows-style newlines
-  tr -d '\n\r' < "$tmpfile" 
+  tr -d '\n\r' < "$tmpfile"
 }
 
 # @brief: extracts DUT instantiation name from TB DUT Wrapper file,
@@ -70,5 +70,5 @@ extract_wrapper_from_topleveltb() {
   echo "$instance_name"
 }
 
-extract_dut_from_wrappertb ../tb/Module_DLX_Wrapper.sv
+extract_dut_from_wrappertb ../tb/Module_DLX_Wrapper.svh
 extract_wrapper_from_topleveltb ../tb/Module_topTestbench.sv

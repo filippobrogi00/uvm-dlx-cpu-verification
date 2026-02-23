@@ -1,21 +1,24 @@
 // Copyright (c) 2026 Filippo Brogi, Giuseppe Maganuco, Mateus Ferreira. All Rights Reserved.
 
+`ifndef CLASS_DLX_COVERAGETRACKER_SVH
+`define CLASS_DLX_COVERAGETRACKER_SVH
+
 /*
 * COVERAGE TRACKER:
   * Implements Covegroups to track Functional Coverage
   * Current Sequence Item is broadcasted by Monitor and received by
   * Coverage Tracker, which then samples coverage.
 */
-class Class_DLX_CoverageTracker extends uvm_subscriber #(Class_DLX_SequenceItem);
+class Class_DLX_CoverageTracker extends uvm_subscriber #(Class_DLX_BaseSeqItem);
   // Register to Factory
   // coverage off bcs
   `uvm_component_utils(Class_DLX_CoverageTracker)
   // coverage on bcs
 
   // Analysis Port implementation (broadcast from Monitor)
-  uvm_analysis_imp #(Class_DLX_SequenceItem, Class_DLX_CoverageTracker) analysis_port_imp;
+  uvm_analysis_imp #(Class_DLX_BaseSeqItem, Class_DLX_CoverageTracker) analysis_port_imp;
 
-  // Handle to virtual DUT interface
+  // Handle to virtual DUV interface
   virtual Iface_DLX #(NBITS) dlx_dut_iface;
 
   /*
@@ -23,7 +26,7 @@ class Class_DLX_CoverageTracker extends uvm_subscriber #(Class_DLX_SequenceItem)
   * */
 
   // NOTE: "with function sample" => Covergroup parameterized with transaction item
-  covergroup Covergroup_DLX with function sample (Class_DLX_SequenceItem dlx_seqitem);
+  covergroup Covergroup_DLX with function sample (Class_DLX_BaseSeqItem dlx_seqitem);
 
     // Multi-bit
     Coverpoint_DLX_PC_to_DP: coverpoint dlx_seqitem.DLX_PC_to_DP;
@@ -65,7 +68,7 @@ class Class_DLX_CoverageTracker extends uvm_subscriber #(Class_DLX_SequenceItem)
   endfunction
 
   // Sample coverage at current time
-  virtual function void coverageSample(Class_DLX_SequenceItem dlx_seqitem);
+  virtual function void coverageSample(Class_DLX_BaseSeqItem dlx_seqitem);
     Covergroup_DLX.sample(dlx_seqitem);
   endfunction
 
@@ -87,7 +90,7 @@ class Class_DLX_CoverageTracker extends uvm_subscriber #(Class_DLX_SequenceItem)
     if (!uvm_config_db#(virtual Iface_DLX #(NBITS))::get(
             this, "", "dlx_dut_iface", dlx_dut_iface
         )) begin
-      `uvm_error("[COVERAGE TRACKER]", "Failed to get DUT interface")
+      `uvm_error("[COVERAGE TRACKER]", "Failed to get DUV interface")
     end
 
     // coverage on b
@@ -105,7 +108,7 @@ class Class_DLX_CoverageTracker extends uvm_subscriber #(Class_DLX_SequenceItem)
   // NOTE: Wrong to call super.write() as uvm_subscriber class defines write()
   //  method as PURE virtual, meaning only child classes have to give it an
   //  implementation!
-  virtual function void write(Class_DLX_SequenceItem t);
+  virtual function void write(Class_DLX_BaseSeqItem t);
     // super.write(t);
 
     // Sample coverage passing in the current Sequence Item broadcasted from
@@ -127,3 +130,5 @@ class Class_DLX_CoverageTracker extends uvm_subscriber #(Class_DLX_SequenceItem)
   endfunction : report_phase
 
 endclass
+
+`endif  // CLASS_DLX_COVERAGETRACKER_SVH

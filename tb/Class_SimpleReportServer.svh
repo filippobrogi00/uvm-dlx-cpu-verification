@@ -1,5 +1,8 @@
 // Copyright (c) 2026 Filippo Brogi, Giuseppe Maganuco, Mateus Ferreira. All Rights Reserved.
 
+`ifndef CLASS_SIMPLEREPORTSERVER_SVH
+`define CLASS_SIMPLEREPORTSERVER_SVH
+
 `include "uvm_macros.svh"
 import uvm_pkg::*;
 
@@ -81,3 +84,5 @@ class Class_SimpleReportServer extends uvm_report_server;
   //endfunction
 
 endclass
+
+`endif  // CLASS_SIMPLEREPORTSERVER_SVH

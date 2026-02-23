@@ -7,6 +7,7 @@ export DUT_HIERARCHY="${TOPLEVEL}.memwb_toplevel.DUT"
 POSTSYN_SIMULATION="y"
 
 SRC_FILES=$(find $SRC_DIR -maxdepth 1 -name "*.vhd")
+# TODO: TO BE REVISED WITH .SVH FILES ALSO!
 SV_FILES="$(find $TB_DIR -maxdepth 1 -name "*.sv")"
 SYN_FILES=$(find $SYN_DIR -maxdepth 1 -name "*.v")
 

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Filippo Brogi, Giuseppe Maganuco, Mateus Ferreira. All Rights Reserved.
-
+`ifndef CLASS_DLX_AGENT_SVH
+`define CLASS_DLX_AGENT_SVH
 
 /*
 * AGENT: Encapsulates Sequencer, Driver and Monitor into a single entity and
@@ -26,9 +27,9 @@ class Class_DLX_Agent extends uvm_agent;
     * Sends them to the Driver for "execution"
   * */
   // NOTE: Since Driver is parameterized on SequenceItem, this too!
-  uvm_sequencer #(Class_DLX_SequenceItem) dlx_sequencer;
-  Class_DLX_Driver                        dlx_driver;
-  Class_DLX_Monitor                       dlx_monitor;
+  uvm_sequencer #(Class_DLX_BaseSeqItem) dlx_sequencer;
+  Class_DLX_Driver                       dlx_driver;
+  Class_DLX_Monitor                      dlx_monitor;
 
   /*
   * BUILD PHASE : Create Monitor, and if Agent is "active", also create Sequencer and Driver
@@ -37,14 +38,13 @@ class Class_DLX_Agent extends uvm_agent;
     super.build_phase(phase);
 
     // Create Sequencer
-    dlx_sequencer =
-        uvm_sequencer#(Class_DLX_SequenceItem)::type_id::create("dlx_sequencer", this);
+    dlx_sequencer = uvm_sequencer#(Class_DLX_BaseSeqItem)::type_id::create("dlx_sequencer", this);
 
     // Create Driver
-    dlx_driver = Class_DLX_Driver::type_id::create("dlx_driver", this);
+    dlx_driver    = Class_DLX_Driver::type_id::create("dlx_driver", this);
 
     // Create Monitor
-    dlx_monitor = Class_DLX_Monitor::type_id::create("dlx_monitor", this);
+    dlx_monitor   = Class_DLX_Monitor::type_id::create("dlx_monitor", this);
 
   endfunction : build_phase
 
@@ -60,3 +60,4 @@ class Class_DLX_Agent extends uvm_agent;
 endclass
 
 
+`endif  // CLASS_DLX_AGENT_SVH
