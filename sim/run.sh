@@ -4,11 +4,11 @@
 ###### USAGE AND PARAMETERS PROCESSING ######
 #############################################
 # Use case 1: ./run.sh                       run RTL simulation with default (100) sequence items
-# Use case 2: ./run.sh 1000                  run RTL simulation with 1000 sequence items 
-# Use case 3: ./run.sh 1000 postsyn          run post-synthesis GLN simulation with 1000 sequence items 
+# Use case 2: ./run.sh 1000                  run RTL simulation with 1000 sequence items
+# Use case 3: ./run.sh 1000 postsyn          run post-synthesis GLN simulation with 1000 sequence items
 # Use case 4: ./run.sh 1000 faultsim         run fault simulation with 1000 sequence items and fault list file
 
-# Print usage 
+# Print usage
 if [[ $# -ne 1 && $# -ne 2 ]]; then
   echo "Usage: $0 <number of sequence items per sequence to generate> [postsyn|faultsim]"
   exit 1
@@ -17,10 +17,10 @@ fi
 # If first arg is a string, default to 100 sequence items
 if [[ "$1" =~ ^[a-zA-Z]+$ ]]; then
   NUM_SEQITEMS=100
-fi 
+fi
 
-# Check second argument allowed values 
-if [[ $# -eq 2 && "$2" != "postsyn" && "$2" != "faultsim" ]]; then 
+# Check second argument allowed values
+if [[ $# -eq 2 && "$2" != "postsyn" && "$2" != "faultsim" ]]; then
   print_red "Error: second argument must be either 'postsyn' or 'faultsim'"
   exit 1
 fi
@@ -86,13 +86,13 @@ SV_COMPILE_LIST="$TB_DIR/Iface_DLX.sv $TB_DIR/Module_DLX_Wrapper.sv $TB_DIR/Modu
 #########################################################
 # Post-synthesis simulation flag
 postsyn_sim_enabled=0
-if [[ $# -eq 2 && ("$2" == "postsyn" || "$2" == "faultsim") ]]; then 
-  postsyn_sim_enabled=1  
+if [[ $# -eq 2 && ("$2" == "postsyn" || "$2" == "faultsim") ]]; then
+  postsyn_sim_enabled=1
 fi
 
 # Macro defined for compilation use for post-synthesis simulation
 POSTSYN_SIMULATION=""
-if [[ postsyn_sim_enabled -eq 1 ]]; then 
+if [[ postsyn_sim_enabled -eq 1 ]]; then
   export POSTSYN_SIMULATION="+define+POSTSYN_SIMULATION"
 fi
 
@@ -101,22 +101,22 @@ fi
 #########################################################
 # Bash flag to indicate if user wants to fault simulate
 faultsim_enabled=0
-if [[ $# -eq 2 && "$2" == "faultsim" ]]; then 
+if [[ $# -eq 2 && "$2" == "faultsim" ]]; then
   faultsim_enabled=1
 fi
 
-# File path in which Detected Faults count will be stored by UVM 
+# File path in which Detected Faults count will be stored by UVM
 # after fault simulation
-if [[ $faultsim_enabled -eq 1 ]]; then 
+if [[ $faultsim_enabled -eq 1 ]]; then
   export CLASSIFIED_FAULTS_FILE="$SIM_DIR/classified_faults.txt"
 	[[ -f "$CLASSIFIED_FAULTS_FILE" ]] && rm $CLASSIFIED_FAULTS_FILE
-fi 
+fi
 
 # Path to fault list file passed to UVM testbench as ENVVAR_FAULT_LIST_FILE environment variable
 export ENVVAR_FAULT_LIST_FILE=""
-if [[ $faultsim_enabled -eq 1 ]]; then 
+if [[ $faultsim_enabled -eq 1 ]]; then
   export ENVVAR_FAULT_LIST_FILE="$SIM_DIR/fault_list.txt"
-fi 
+fi
 
 ### Build bash variables to export to UVM testbench ###
 # Get top-level TB module name
@@ -126,13 +126,13 @@ export ENVVAR_TB_TOPLEVEL_NAME="$(get_systemverilog_testbench_module $top_level_
 ##############################################################################
 ####   FAULT INJECTION CAMPAIGN VARIABLES - SYSTEMVERILOG COMPILATION     ####
 ##############################################################################
-# Fault injection SV #define 
+# Fault injection SV #define
 FAULT_INJECTION_CAMPAIGN="" # Fault-free simulation default value
 
 # Macro defined for compilation use for fault simulation
-if [[ $faultsim_enabled -eq 1 ]]; then 
+if [[ $faultsim_enabled -eq 1 ]]; then
   FAULT_INJECTION_CAMPAIGN="+define+FAULT_INJECTION_CAMPAIGN"
-	# Create single-line temporary fault list file 
+	# Create single-line temporary fault list file
   export ENVVAR_FAULT_LIST_FILE_TEMP="$SIM_DIR/fault_list_temp.txt"
 fi
 
@@ -184,18 +184,18 @@ compile_files() {
 
       if [[ "$compilation" == "TESTBENCH" ]]; then
 
-        # Compile testbench files adding optional post-synthesis and 
+        # Compile testbench files adding optional post-synthesis and
         # fault simulation macros if needed
-        if [[ $postsyn_sim_enabled -eq 1 ]]; then 
+        if [[ $postsyn_sim_enabled -eq 1 ]]; then
           compiler="$compiler $POSTSYN_SIMULATION"
 
-          if [[ $faultsim_enabled -eq 1 ]]; then 
+          if [[ $faultsim_enabled -eq 1 ]]; then
             compiler="$compiler $FAULT_INJECTION_CAMPAIGN"
           fi
 
         fi
 
-        # Compile SV Testbench files 
+        # Compile SV Testbench files
         colorize $compiler $SV_COMPILE_LIST
 
       else
@@ -262,7 +262,7 @@ compile_dlx_program() {
   [ -f $DLX_ASMFILE.bin.hdr ] && rm $DLX_ASMFILE.bin.hdr
 
   # Go back to old dir before continuing
-  cd - 
+  cd -
 }
 
 
@@ -349,12 +349,12 @@ fault_cov_print() {
     exit 1
   fi
 
-  # Get number of detected and total faults 
+  # Get number of detected and total faults
   detected=$(grep " DETECTED" $CLASSIFIED_FAULTS_FILE | wc -l)
   total_faults=$(wc -l < $ENVVAR_FAULT_LIST_FILE)
   total_cov=$(( $detected * 100 / $total_faults ))
 
-  # Print Fault Coverage 
+  # Print Fault Coverage
   print_green "============= FAULT COVERAGE REPORT ============="
   classify_and_print_coverage "$total_cov" "Fault Coverage: $total_cov%"
 }
@@ -373,7 +373,7 @@ fault_cov_print() {
 vlib work
 vmap work work
 
-# Compile program to run into memory file to load in IRAM 
+# Compile program to run into memory file to load in IRAM
 compile_dlx_program "test.asm"
 
 # Compile VHDL Source Files if present
@@ -383,21 +383,26 @@ compile_files $SRC_DIR VHDL SOURCE
 compile_files $SRC_DIR VERILOG SOURCE
 
 # Check for RTL or post-synthesis simulation
-if [[ postsyn_sim_enabled -eq 1 || faultsim_enabled -eq 1 ]]; then 
+if [[ postsyn_sim_enabled -eq 1 || faultsim_enabled -eq 1 ]]; then
   # ---- POST-SYNTHESIS SIMULATION ----
 
    GATE_LIBRARY="/eda/dk/nangate45/verilog/NangateOpenCellLibrary.v"
-  # Compile gate library 
+  # Compile gate library
   compile_files "$(dirname $GATE_LIBRARY)" VERILOG GATE_LIBRARY
   # Compile post-synthesis netlist
   compile_files $SYN_DIR VERILOG POSTSYNTH_SOURCE
- 
-fi 
+
+fi
 
 ###############################################
 #### COMPILE SYSTEMVERILOG TESTBENCH FILES ####
 ###############################################
 compile_files $TB_DIR SYSTEMVERILOG TESTBENCH
+
+# Compile C Golden Model
+cd $TB_DIR/golden/
+make all
+cd -
 
 ############################################################
 #### DEFINE COVERAGE TYPES AND ENABLE COVERAGE TRACKING ####
@@ -438,7 +443,7 @@ colorize vopt +cover=bcesft "work.$ENVVAR_TB_TOPLEVEL_NAME" -o "$tb_module_opt"
 EXIT_AFTER_UVM_ERROR="" # Fault-free simulation default value
 if [[ $faultsim_enabled -eq 1 ]]; then
   EXIT_AFTER_UVM_ERROR="+UVM_MAX_QUIT_COUNT=1" # Exit after first uvm_error
-fi 
+fi
 
 ######################################################
 #### SIMULATE USING RANDOM CONSTRAINED GENERATION ####
@@ -453,7 +458,7 @@ NUM_SEQITEMS="100" # Default value, can be overridden by cmdline
 if [[ $# -eq 1 ]]; then
   # Override by passing in an argument to the script
   NUM_SEQITEMS="$1"
-elif [[ $# -eq 2 && faultsim_enabled -eq 1 ]]; then 
+elif [[ $# -eq 2 && faultsim_enabled -eq 1 ]]; then
   # If fault simulation enabled, set it to 1 for faster simulation
   NUM_SEQITEMS=1
 fi
@@ -463,22 +468,22 @@ SIM_SEQITEMS="+NUM_SEQITEMS=${NUM_SEQITEMS}"
 # Simulate using Questa and report both text and HTML coverage in their
 # respective directories ($COV_DIR and $COV_HTML_DIR).
 
-if [[ postsyn_sim_enabled -eq 1 ]]; then 
-  
-  # Get wrapper instance from top level TB 
+if [[ postsyn_sim_enabled -eq 1 ]]; then
+
+  # Get wrapper instance from top level TB
   wrapper_inst=$(extract_wrapper_from_topleveltb "$top_level_tb_file")
 
-  # Get DUT instantiation name from Wrapper TB file 
+  # Get DUT instantiation name from Wrapper TB file
   wrapper_file=$(grep "[Ww]rapper" $TB_DIR/*.sv | head -n 1 | cut -d: -f1)
   dut_inst=$(extract_dut_from_wrappertb "${wrapper_file}")
 
   # If fault simulation is enabled, fault simulate for every line of the fault list file.
   # Else, run a single post-synthesis simulation.
-  if [[ $faultsim_enabled -eq 1 ]]; then 
+  if [[ $faultsim_enabled -eq 1 ]]; then
 
      # ---- POST-SYNTHESIS FAULT SIMULATION ----
 
-    # Build fault simulation vsim options 
+    # Build fault simulation vsim options
     SIM_FAULTSIM_OPTIONS="$EXIT_AFTER_UVM_ERROR $FAULT_INJECTION_CAMPAIGN"
 
     # Initialization
@@ -486,10 +491,10 @@ if [[ postsyn_sim_enabled -eq 1 ]]; then
     total_faults=$(wc -l < $ENVVAR_FAULT_LIST_FILE)
 
     # Loop over all faults in the fault list file
-    for i in $(seq 1 $total_faults); do 
+    for i in $(seq 1 $total_faults); do
       print_green "==== FAULT SIMULATION (#$i / $total_faults) ===="
 
-      # Read next fault from file 
+      # Read next fault from file
       current_fault_line=$(sed -n "${sim_cycle_count}p" "$ENVVAR_FAULT_LIST_FILE")
 
       # Create temporary fault file with the current fault to be injected
@@ -500,23 +505,25 @@ if [[ postsyn_sim_enabled -eq 1 ]]; then
       colorize vsim -c -coverage "$tb_module_opt" \
         -t $SIM_TIMESCALE $SIM_SEQITEMS $SIM_OPTIONS \
          $SIM_FAULTSIM_OPTIONS \
-        -do "$VSIM_RUN_AND_REPORT_COV"         
+        -do "$VSIM_RUN_AND_REPORT_COV"
 
       sim_cycle_count=$((sim_cycle_count + 1))
-    done 
+    done
 
-  else 
+  else
     # ---- POST-SYNTHESIS RTL SIMULATION ----
 
     # Run post-synthesis simulation with SDF back-annotation
-    colorize vsim -c -coverage "$tb_module_opt" \
+    colorize vsim
+    -sv_lib ../tb/golden/cpu_model ${ENVVAR_TB_TOPLEVEL_NAME} \
+		-c -coverage "$tb_module_opt" \
     -t $SIM_TIMESCALE $SIM_SEQITEMS $SIM_OPTIONS \
     -do "$VSIM_RUN_AND_REPORT_COV" \
     -sdftyp /${ENVVAR_TB_TOPLEVEL_NAME}/${wrapper_inst}/${dut_inst}=${SYN_DIR}/DP_DLX.sdf # specify SDF file
 
   fi # faultsim_enabled -eq 1
 
-else 
+else
 
    # ---- FAULT-FREE RTL SIMULATION ----
   colorize vsim -c -coverage "$tb_module_opt" \
@@ -562,7 +569,7 @@ cov_print "$COV_DIR/cov_toggle.txt"
 ###############################################
 ####  FUNCTIONAL FAULT COVERAGE REPORTING  ####
 ###############################################
-if [[ $faultsim_enabled -eq 1 ]]; then 
+if [[ $faultsim_enabled -eq 1 ]]; then
   fault_cov_print
   print_blue "The list of injected and classified faults can be found in: $CLASSIFIED_FAULTS_FILE"
 fi
