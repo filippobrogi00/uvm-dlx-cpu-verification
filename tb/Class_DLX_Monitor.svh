@@ -30,7 +30,7 @@ class Class_DLX_Monitor extends uvm_monitor;
   uvm_analysis_port #(Class_DLX_BaseSeqItem) analysis_port;
 
   // Event to wait before starting to sniff memory operations.
-  event                                      monitor_start_sniff;
+  uvm_event                                  event_monitor_start_sniff;
 
   // Constructor
   function new(string name = "Class_DLX_Monitor", uvm_component parent = null);
@@ -50,7 +50,10 @@ class Class_DLX_Monitor extends uvm_monitor;
     // coverage off b
 
     // Get DUV virtual interface handle from configuration DB
-    if (!uvm_config_db#(virtual Iface_DLX #(NBITS))::get(
+    if (!uvm_config_db#(virtual Iface_DLX #(
+            .PC_SIZE(PC_SIZE),
+            .IR_SIZE(IR_SIZE)
+        ))::get(
             this, "", "dlx_dut_iface", dlx_dut_iface
         )) begin
       `uvm_error("[MONITOR]", "Could not get handle to DUV interface!")
@@ -61,6 +64,13 @@ class Class_DLX_Monitor extends uvm_monitor;
             this, "", "dlx_pcir_iface", dlx_pcir_iface
         )) begin
       `uvm_error("[MONITOR]", "Could not get handle to PC/IR interface!")
+    end
+
+    // Get event from UVM DB
+    if (!uvm_config_db#(uvm_event)::get(
+            this, "", "event_monitor_start_sniff", event_monitor_start_sniff
+        )) begin
+      `uvm_error("[MONITOR]", "Could not retreive \"event_monitor_start_sniff\" event from UVM DB!")
     end
 
     // coverage on b
@@ -78,7 +88,7 @@ class Class_DLX_Monitor extends uvm_monitor;
     super.run_phase(phase);
 
     // Wait for start (program is being executed by both reference C model and DUV)
-    wait (monitor_start_sniff.triggered);
+    event_monitor_start_sniff.wait_trigger();
 
     /* At every CC, check if the current instruction is a STORE, and if so,
        immediately signal the Screoboard to perform a check against the golden C model. */
@@ -86,7 +96,7 @@ class Class_DLX_Monitor extends uvm_monitor;
     // that the content has actually been memorized! (however, DRAM is combinational)
     forever begin
       // Wait clock rising edge
-      @(posedge dlx_dut_iface.ClockingBlock_DLX);
+      @(posedge dlx_dut_iface.Clk);
 
       if (check_instr_type(
               dlx_pcir_iface.IR
@@ -94,12 +104,12 @@ class Class_DLX_Monitor extends uvm_monitor;
 
         // Create instruction packet to broadcast to other components
         Class_DLX_BaseSeqItem current_instr_packet = Class_DLX_BaseSeqItem::type_id::create(
-            "current_instr_packet"
+            "current_instr_packet", this
         );
-        current_instr_packet[31:26] = dlx_pcir_iface.IR[31:26];  // opcode
-        current_instr_packet[25:21] = dlx_pcir_iface.IR[25:21];  // rs1
-        current_instr_packet[20:16] = dlx_pcir_iface.IR[20:16];  // rd
-        current_instr_packet[15:0]  = dlx_pcir_iface.IR[15:0];  // imm
+        current_instr_packet.random_instruction[31:26] = dlx_pcir_iface.IR[31:26];  // opcode
+        current_instr_packet.random_instruction[25:21] = dlx_pcir_iface.IR[25:21];  // rs1
+        current_instr_packet.random_instruction[20:16] = dlx_pcir_iface.IR[20:16];  // rd
+        current_instr_packet.random_instruction[15:0]  = dlx_pcir_iface.IR[15:0];  // imm
 
         // Broadcast STORE instruction to subscribers (Scoreboard and CoverageTracker)
         analysis_port.write(current_instr_packet);

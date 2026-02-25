@@ -22,11 +22,11 @@ class Class_DLX_Test extends uvm_test;
   endfunction
 
   // Environment
-  Class_DLX_Environment      dlx_environment;
+  Class_DLX_Environment                                     dlx_environment;
 
   // Virtual interfaces handles
-  virtual Iface_DLX #(NBITS) dlx_dut_iface;
-  virtual Iface_Probe_IRAM   dlx_iram_iface;
+  virtual Iface_DLX #(.PC_SIZE(PC_SIZE), .IR_SIZE(IR_SIZE)) dlx_dut_iface;
+  virtual Iface_Probe_IRAM                                  dlx_iram_iface;
 
   /*
   * Test BUILD PHASE : Instantiate and build components declared above
@@ -37,7 +37,10 @@ class Class_DLX_Test extends uvm_test;
     // coverage off b
 
     // Get virtual interfaces handles from DB
-    if (!uvm_config_db#(virtual Iface_DLX #(NBITS))::get(
+    if (!uvm_config_db#(virtual Iface_DLX #(
+            .PC_SIZE(PC_SIZE),
+            .IR_SIZE(IR_SIZE)
+        ))::get(
             this, "", "dlx_dut_iface", dlx_dut_iface
         )) begin
       `uvm_fatal("[TEST]", "Could not get DUV interface handle")
@@ -73,11 +76,71 @@ class Class_DLX_Test extends uvm_test;
   * */
   virtual task run_phase(uvm_phase phase);
 
-    /* SEQUENCES CREATION */
-    // Create "I-Type instruction" test sequence
-    Class_DLX_ValidProgram_Sequence dlx_validprogram_sequence = Class_DLX_ValidProgram_Sequence::type_id::create(
-        "dlx_validprogram_sequence"
+    // TODO: Add Test iteration number and outer loop here!
+
+    /*** -- SEQUENCES CREATION (order: I, R, J type constraint lists) -- ***/
+
+    /*  R-TYPE Only legal program */
+    Constraint_RTYPE_OPCODEFUNC_Valid rtype_c1 = new();
+    Constraint_RTYPE_RS1_Valid rtype_c2 = new();
+    Constraint_RTYPE_RS2_Valid rtype_c3 = new();
+    Constraint_RTYPE_RD_Valid rtype_c4 = new();
+    Class_DLX_Sequence rtype_legal_seq = new(
+        "rtype_legal_seq",
+        {  /* Empty I-TYPE */},
+        {
+          /* R-TYPE */
+          rtype_c1,
+          rtype_c2,
+          rtype_c3,
+          rtype_c4
+        },
+        {  /* Empty J-TYPE */}
     );
+
+    /* I-TYPE Only legal program */
+    Constraint_ITYPE_OPCODE_Valid itype_c1 = new();
+    Constraint_ITYPE_RS1_Valid itype_c2 = new();
+    Constraint_ITYPE_RD_Valid itype_c3 = new();
+    Constraint_ITYPE_IMM_Valid itype_c4 = new();
+    Class_DLX_Sequence itype_legal_seq = new(
+        "itype_legal_seq",
+        {
+          /* I-TYPE */
+          itype_c1,
+          itype_c2,
+          itype_c3,
+          itype_c4
+        },
+        {  /* Empty R-TYPE */},
+        {  /* Empty J-TYPE */}
+    );
+
+    /* J-TYPE Only legal program */
+    Constraint_JTYPE_OPCODE_Valid jtype_c1 = new();
+    Constraint_JTYPE_IMM_Valid jtype_c2 = new();
+    Class_DLX_Sequence jtype_legal_seq = new(
+        "jtype_legal_seq",
+        {  /* Empty I-TYPE */},
+        {  /* Empty R-TYPE */},
+        {
+          /* J-TYPE */
+          jtype_c1,
+          jtype_c2
+        }
+    );
+
+
+    /* Mixed R/J/I-TYPE Program with only legal instructions */
+    // Class_DLX_Sequence jtype_legal_seq = new(
+    //     "jtype_legal_seq", null, {jtype_c1, jtype_c2, jtype_c3, jtype_c4}
+    // );
+
+    // Program with only illegal instructions
+    //
+    // Mixed legal-illegal instructions program
+    //
+
 
     /* Start the test */
     super.run_phase(phase);
@@ -90,7 +153,9 @@ class Class_DLX_Test extends uvm_test;
 
     // Start all sequences in parallel
     fork
-      dlx_validprogram_sequence.start(dlx_environment.dlx_agent.dlx_sequencer);
+      itype_legal_seq.start(dlx_environment.dlx_agent.dlx_sequencer);
+      rtype_legal_seq.start(dlx_environment.dlx_agent.dlx_sequencer);
+      jtype_legal_seq.start(dlx_environment.dlx_agent.dlx_sequencer);
     join
 
     // Stop coverage tracking

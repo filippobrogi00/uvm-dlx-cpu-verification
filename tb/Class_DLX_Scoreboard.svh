@@ -3,95 +3,10 @@
 `ifndef CLASS_DLX_SCOREBOARD_SVH
 `define CLASS_DLX_SCOREBOARD_SVH
 
-/**********************
- * DPI-C GOLDEN MODEL *
- **********************/
-typedef struct packed {
-  int usigned instr;
-  int unsigned nextPC;
-  byte [64] instr_str;
-} pipeFetch_t;
+`include "pkg_golden.svh"
+import pkg_goldenmodel::*;
 
-typedef enum {
-  nop,
-  jump,
-  jump_link,
-  eqz,
-  neqz
-} jump_t;
-
-typedef struct packed {
-  int unsigned rs1_val;
-  int unsigned rs2_val;
-  byte unsigned rd;
-  int unsigned imm;
-
-  shortint unsigned ALU_opcode;
-  jump_t  jmp_eqz_neqz;
-  bit     writeRF;
-  bit     useImm;
-  bit     writeMem;
-  bit     readMem;
-
-  // Propagate old signals
-  int unsigned nextPC;
-
-  // Extra
-  char [64] instr_str;
-} pipeDecode_t;
-
-typedef struct{
-  // New signals to feed the next steps
-  int unsigned  ALU_out; // It can be:
-                        //  the address for MEM
-                        //  the new PC
-                        //  output of a computation
-  bit   jump;   // If true PC = computedPC
-
-  // Controls
-  bit    writeRF;
-  bit    writeMem;
-  bit    readMem;
-
-  // Propagate old signals
-  int unsigned nextPC;
-  int unsigned rs2_val;   // To be used as DRAM_data
-  byte  rd;
-
-  // Extra
-  char [64] instr_str;
-} pipeEx_t;
-
-typedef struct{
-  // New signals to feed the next steps
-  int unsigned DRAM_out;
-
-  // Controls
-  bit  writeRF;
-  bit  readMem;
-  bit  jump;     // If true PC = computedPC
-
-  // Propagate old signals
-  int unsigned ALU_out;
-  int unsigned nextPC;
-  byte  rd;
-
-  // Extra
-  char [64] instr_str;
-
-} pipeMem_t;
-
-
-import "DPI-C" context function pipeFetch_t* instruction_fetch(chandle handle);
-import "DPI-C" context function pipeDecode_t* instruction_decode(chandle handle, pipeFetch_t* pipeFetch);
-import "DPI-C" context function pipeEx_t* instruction_exe(chandle handle, pipeDecode_t* pipeDecode);
-import "DPI-C" context function pipeMem_t* instruction_mem(chandle handle, pipeEx_t *pipeEx);
-import "DPI-C" context function void instruction_WB(chandle handle, pipeMem_t *pipeMem);
-
-
-
-
-/*
+/**
 * SCOREBOARD :
   * Checks functionality of DUV
   * Receives Transaction-Level Objects via Analysis Port
@@ -107,6 +22,8 @@ class Class_DLX_Scoreboard extends uvm_scoreboard;
 
   /* Scoreboard class variables */
   int error;
+  virtual Iface_Probe_DRAM dlx_dram_iface;
+
 `ifdef FAULT_INJECTION_CAMPAIGN
   string injected_fault;
   int injected_value;
@@ -119,8 +36,8 @@ class Class_DLX_Scoreboard extends uvm_scoreboard;
 
 `ifdef FAULT_INJECTION_CAMPAIGN
     // Get current fault line and injected value from UVM DB variables set by top level
-    uvm_config_db#(string)::get(null, "", "current_fault", injected_fault);
-    uvm_config_db#(int)::get(null, "", "current_inj_value", injected_value);
+    uvm_config_db#(string)::get(this, "", "current_fault", injected_fault);
+    uvm_config_db#(int)::get(this, "", "current_inj_value", injected_value);
 `endif  // FAULT_INJECTION_CAMPAIGN
   endfunction
 
@@ -133,6 +50,13 @@ class Class_DLX_Scoreboard extends uvm_scoreboard;
   virtual function void build_phase(uvm_phase phase);
     super.build_phase(phase);
 
+    // Get DRAM virtual interface handle
+    if (!uvm_config_db#(virtual Iface_Probe_DRAM)::get(
+            this, "", "dlx_dram_iface", dlx_dram_iface
+        )) begin
+      `uvm_error("Scoreboard", "Could not get handle to DRAM interface!")
+    end
+
     // Instance the Analysis Port
     analysis_port_imp = new("analysis_port_imp", this);
   endfunction : build_phase
@@ -140,27 +64,23 @@ class Class_DLX_Scoreboard extends uvm_scoreboard;
 
   /*
   * WRITE FUNCTION :
-    * Monitor sends via Analysis Port a complete transaction to the Scoreboard
-    * Here we re-compute the Expected Result and check it against DUTs'
+    * Monitor sends via Analysis Port a STORE instruction.
+    * Scoreboard checks if DUV's STORE result matches with that of the
+    * golden C model.
   * */
-  virtual function void write(Class_DLX_BaseSeqItem dlx_seqitem);
+  virtual function void write(Class_DLX_BaseSeqItem current_instr_packet);
 
-    /****************************************
-     * Expected Result variables declaration *
-     *****************************************/
+    /* Get DUVs' STORE address and value from the DUV's DRAM memory*/
+    reg_field_t DUV_store_addr = current_instr_packet.random_instruction.itype.rs1;
+    register_packed_t DUV_store_value = register_packed_t
+'(dlx_dram_iface.DRAM_mem[DUV_store_addr]);  // cast from VHDL unpacked to SV packed type
 
+    /* Get C Model STORE address and value */
+    reg_field_t GOLDEN_store_addr = cpu_get_mem_access_addr(global_handle);
+    register_packed_t GOLDEN_store_value = register_packed_t'(cpu_get_mem_access_data(
+        global_handle
+    ));
 
-
-
-    /********************************************
-     * Calculate expected results (Golden Model) *
-     *********************************************/
-
-
-
-
-    /******** Mimicking logic ********/
-    // NOTE: Disable coverage
 
 `ifdef FAULT_INJECTION_CAMPAIGN
     // TODO:
@@ -172,32 +92,45 @@ class Class_DLX_Scoreboard extends uvm_scoreboard;
     * Compare Expected vs DUV (compare NBITS fields) *
     **************************************************/
     // Print current item with type of class
-    `uvm_info("GREEN", $sformatf("Current item: %s", dlx_seqitem.get_name()), UVM_MEDIUM)
-    dlx_seqitem.print();
+    `uvm_info("GREEN", $sformatf("Current item: %s", current_instr_packet.get_name()), UVM_MEDIUM)
+    current_instr_packet.print();
 
-    // S1_REG_NPC_OUT Comparison
-    assert (Expected_S1_REG_NPC_OUT ==? dlx_seqitem.S1_REG_NPC_OUT) begin
+    // Compare STORE Address
+    assert (DUV_store_addr ==? GOLDEN_store_addr) begin
       // coverage off b
-      `uvm_info("GREEN", "PC OK!", UVM_MEDIUM);
+      `uvm_info("GREEN", "Address OK!", UVM_MEDIUM);
       // coverage on b
     end else begin
       // coverage off b
       error++;
       `uvm_info("RED", $sformatf(
-                "PC mismatch: expected 0x%0h, got 0x%0h",
-                Expected_S1_REG_NPC_OUT,
-                dlx_seqitem.S1_REG_NPC_OUT
-                ), UVM_MEDIUM);
+                "Address mismatch: expected 0x%0h, got 0x%0h", GOLDEN_store_addr, DUV_store_addr),
+                UVM_MEDIUM);
+      // coverage on b
+    end
+
+    // Compare STOREd value
+    assert (DUV_store_value ==? GOLDEN_store_value) begin
+      // coverage off b
+      `uvm_info("GREEN", "Value OK!", UVM_MEDIUM);
+      // coverage on b
+    end else begin
+      // coverage off b
+      error++;
+      `uvm_info("RED", $sformatf(
+                "Value mismatch: expected 0x%0h, got 0x%0h", GOLDEN_store_value, DUV_store_value),
+                UVM_MEDIUM);
       // coverage on b
     end
 
   endfunction : write
 
-  /*
-	* REPORT PHASE:
-		* Update error count after simulation cycle, and, if fault-simulating,
-	  * save the current fault and injected value to file
-	*/
+
+  /**
+   * REPORT PHASE:
+   *  Update error count after simulation cycle, and, if fault-simulating,
+   *  save the current fault and injected value to file
+   */
   virtual function void report_phase(uvm_phase phase);
     super.report_phase(phase);
 

@@ -43,17 +43,18 @@ class Class_DLX_Environment extends uvm_env;
 
   /*
   * CONNECT PHASE:
-    * Connect Analysis Ports from Agent to Scoreboard
-    * Connect Functional Coverage component Analysis Ports
+    * Connect Analysis Ports from Agent to Scoreboard.
+    * Connect Functional Coverage component Analysis Ports.
   * */
   virtual function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
 
-    // Connect Scoreboard's Implementation Port with Monitor's Port
+    /* Subscribers */
+    // Connect Scoreboard's Implementation Port with Monitor's Port (Subscribe Scoreboard to Monitor)
     dlx_agent.dlx_monitor.analysis_port.connect(dlx_scoreboard.analysis_port_imp);
-
-    // Connect CoverageTracker's Implementation port with Monitor's port
+    // Connect CoverageTracker's Implementation port with Monitor's port (Subscribe CoverageTracker to Monitor)
     dlx_agent.dlx_monitor.analysis_port.connect(dlx_coverage_tracker.analysis_port_imp);
+
   endfunction : connect_phase
 
 

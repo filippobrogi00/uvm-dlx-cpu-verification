@@ -1,11 +1,13 @@
 // Copyright (c) 2026 Filippo Brogi, Giuseppe Maganuco, Mateus Ferreira. All Rights Reserved.
 
+`timescale 1ns / 1ns
+
 /*
 * TOP LEVEL TESTBENCH: All components get instantiated inside this top-level
 * module
 * */
 
-// // Import C functions to communicate with Bash run.sh script
+// Import C functions to communicate with Bash run.sh script
 import "DPI-C" function string getenv(input string name);
 
 // Standard UVM packages for UVM macros and functions
@@ -15,11 +17,10 @@ import uvm_pkg::*;
 // Constants package
 `include "pkg_constants.svh"
 import pkg_const::*;
-// Timescale is CLKPERIOD/2 = 1ns
-// NOTE: Both "timeunit" (unit of time for delays) and "timeprecision",
-// simulation time-steps
-`timescale 1ns / 1ns
 
+// DUV Golden C Model package
+`include "pkg_golden.svh"
+import pkg_goldenmodel::*;
 
 // Number of sequence items to generate (default value, can be overridden via
 // cmdline).
@@ -30,7 +31,7 @@ int numSeqItems = 10;
 `include "Class_SimpleReportServer.svh"
 
 // Testbench Class files
-`include "Class_DLX_Sequence.svh"  // Child classes already included here
+`include "Class_DLX_Sequence.svh"  // Sequence, Sequence Items, Constraints, Policies already included here
 // `include "Class_DLX_Backdoor.svh"
 `include "Class_DLX_Driver.svh"
 `include "Class_DLX_Monitor.svh"
@@ -60,9 +61,9 @@ module Module_topTestbench;
 
 `endif  // FAULT_INJECTION_CAMPAIGN
 
-  /****************************
+  /******************************
     * CLOCK AND RESET PROCESSES *
-    ****************************/
+    *****************************/
 
   /**
     * Clock Generation Process
@@ -76,28 +77,24 @@ module Module_topTestbench;
     * Reset process (DUV has active low reset!)
     */
   bit   globalRst_n;
-  event random_program_loaded;
+  uvm_event event_random_program_loaded;
+  uvm_event event_monitor_start_sniff;
   initial begin : PROC_ResetDUT
+    // Before doing anything else, create events and pass them to components
+    // via UVM DB
+    event_random_program_loaded = new("event_random_program_loaded");
+    uvm_config_db#(uvm_event)::set(null, "*", "event_random_program_loaded", event_random_program_loaded);
+    event_monitor_start_sniff = new("event_monitor_start_sniff");
+    uvm_config_db#(uvm_event)::set(null, "*", "event_monitor_start_sniff", event_monitor_start_sniff);
+
     globalRst_n <= 1'b1;  // reset not active
     #(CLKPERIOD * 10) globalRst_n <= 1'b0;  // assert after 10 CCs
-    wait (random_program_loaded.triggered);  // wait until firmware is loaded by the testbench
+    /*  Wait until firmware is loaded by the testbench */
+    event_random_program_loaded.wait_trigger();
     globalRst_n <= 1'b1;  // DUV now ready to operate
+    /* Signal Monitor to start sniffing for memory operations. */
+    event_monitor_start_sniff.trigger();
   end : PROC_ResetDUT
-
-  /**
-   * Process to know when the CPU has finished executing the program
-   */
-  initial begin : PROC_ProgramExecution
-    int unsigned program_size;
-    uvm_config_db#(int unsigned)::get(null, "", "PROGRAM_SIZE", program_size);
-
-    // Wait for the program to be loaded
-    wait (random_program_loaded.triggered);
-    // Wait for the program to fully execute
-    #(CLKPERIOD * program_size);
-    // Signal Monitor to start sniffing for memory operations.
-    ->monitor_start_sniff;
-  end : PROC_ProgramExecution
 
   /*************************
    * INTERNAL DUV STROBING *
@@ -108,36 +105,58 @@ module Module_topTestbench;
   logic      [IR_SIZE-1:0] DLX_IR;
   iram_mem_t               DLX_IRAM;
   logic                    DLX_FIRMWARE_LOADED;
+  dram_mem_t               DLX_DRAM;
 
-  always_comb begin : PROC_StrobeIRAM
-    // assign DLX_PC = dlx_toplevel.DLX_inst.bind_inst_PCIR.PC;
-    // assign DLX_IR = dlx_toplevel.DLX_inst.bind_inst_PCIR.IR;
-    assign DLX_IRAM = dlx_toplevel.DLX_inst.bind_inst_IRAM.IRAM_mem;
-    assign DLX_FIRMWARE_LOADED = dlx_toplevel.DLX_inst.bind_inst_IRAM.FIRMWARE_LOADED;
-  end : PROC_StrobeIRAM
+  always_comb begin : PROC_MemoryStrobe
+    // IRAM
+    assign DLX_IRAM = dlx_toplevel.DLX_inst.IRAM_I.IRAM_mem;
+    assign DLX_FIRMWARE_LOADED = dlx_toplevel.DLX_inst.IRAM_I.FIRMWARE_LOADED;
+    // DRAM
+    assign DLX_DRAM = dlx_toplevel.DLX_inst.DRAM_I.DRAM_mem;
+  end : PROC_MemoryStrobe
 
   /**
    * Internal strobe process for getting new PC and IR at every CC.
    */
   always_ff @(globalClk) begin : PROC_StrobePCIR
     /* Get new values of internal signals */
-    DLX_PC <= dlx_toplevel.DLX_inst.bind_inst_IR.PC;
-    DLX_IR <= dlx_toplevel.DLX_inst.bind_inst_IR.IR;
-
-    /* Update corresponding UVM DB variables to let submodules access register fields */
-    uvm_config_db#(REG_FIELD_SIZE)::set(null, "*", "opcode", DLX_IR[31:26]);
-    // I-TYPE
-    uvm_config_db#(REG_FIELD_SIZE)::set(null, "*", "itype_rs1", DLX_IR[25:21]);
-    uvm_config_db#(REG_FIELD_SIZE)::set(null, "*", "itype_rd", DLX_IR[20:16]);
-    uvm_config_db#(REG_FIELD_SIZE)::set(null, "*", "itype_imm", DLX_IR[15:0]);
-    // R-TYPE
-    uvm_config_db#(REG_FIELD_SIZE)::set(null, "*", "rtype_rs1", DLX_IR[25:21]);
-    uvm_config_db#(REG_FIELD_SIZE)::set(null, "*", "rtype_rs2", DLX_IR[20:16]);
-    uvm_config_db#(REG_FIELD_SIZE)::set(null, "*", "rtype_rd", DLX_IR[15:11]);
-    uvm_config_db#(REG_FIELD_SIZE)::set(null, "*", "rtype_func", DLX_IR[10:0]);
-    // J-TYPE
-    uvm_config_db#(REG_FIELD_SIZE)::set(null, "*", "jtype_imm", DLX_IR[25:0]);
+    DLX_PC <= dlx_toplevel.DLX_inst.bind_inst_PCIR.PC;
+    DLX_IR <= dlx_toplevel.DLX_inst.bind_inst_PCIR.IR;
   end : PROC_StrobePCIR
+
+  /*********************
+   * PROGRAM EXECUTION *
+   *********************/
+  /**
+   * Process to handle program execution:
+   *  Synchronizes components
+   */
+  initial begin : PROC_ProgramExecution
+    int unsigned program_size;
+
+    // Wait for the program to be loaded
+    event_random_program_loaded.wait_trigger();
+    if (!uvm_config_db#(int unsigned)::get(null, "", "PROGRAM_SIZE", program_size)) begin
+      `uvm_fatal("Module_topTestbench", "Could not get PROGRAM_SIZE variable from UVM DB!")
+    end
+
+
+    // Initialize CPU Model
+    global_handle = cpu_create();
+    cpu_reset(global_handle);
+
+    /* Execute one DUV CPU instruction and the corresponding C model */
+    for (int i = 0; i < program_size - 1; i++) begin
+      // Wait one CC to let current instruction execute
+      #(CLKPERIOD);
+      // Make the golden C model execute the next instruction
+      // in order to be in sync with the DUV CPU.
+      cpu_load_instr(global_handle, i, DLX_IR);
+      cpu_step(global_handle);
+    end
+
+  end : PROC_ProgramExecution
+
 
   /*********************************************
     * DUV INTERFACES AND WRAPPER INSTANTIATION *
@@ -146,15 +165,11 @@ module Module_topTestbench;
   // NOTE: () parenthesis after iface name needed because these are modules!
   // Input/Output DUV interface
   Iface_DLX #(
-      .IR_SIZE             (IR_SIZE),
-      .REG_FIELD_SIZE      (REG_FIELD_SIZE),
-      .ITYPE_IMM_FIELD_SIZE(ITYPE_IMM_FIELD_SIZE),
-      .JTYPE_IMM_FIELD_SIZE(JTYPE_IMM_FIELD_SIZE),
-      .RF_REGBITS          (RF_REGBITS),
-      .RF_NUMREGS          (RF_NUMREGS)
+      .IR_SIZE(IR_SIZE),
+      .PC_SIZE(PC_SIZE)
   ) dlx_dut_iface (
-      .CLK (globalClk),
-      .nRST(globalRst_n)
+      .Clk (globalClk),
+      .nRst(globalRst_n)
   );
 
   // IRAM interface handle to be passed to Driver for accessing IRAM
@@ -163,15 +178,14 @@ module Module_topTestbench;
       ._FIRMWARE_LOADED(FIRMWARE_LOADED)
   );
 
+  // DRAM interface handle to be passed to Driver for accessing DRAM
+  Iface_Probe_DRAM dlx_dram_iface (._DRAM_mem(DLX_DRAM));
+
 
   // DUV plug-and-play instantiation
   Module_DLX_Wrapper #(
-      .IR_SIZE             (IR_SIZE),
-      .REG_FIELD_SIZE      (REG_FIELD_SIZE),
-      .ITYPE_IMM_FIELD_SIZE(ITYPE_IMM_FIELD_SIZE),
-      .JTYPE_IMM_FIELD_SIZE(JTYPE_IMM_FIELD_SIZE),
-      .RF_REGBITS          (RF_REGBITS),
-      .RF_NUMREGS          (RF_NUMREGS)
+      .IR_SIZE(IR_SIZE),
+      .PC_SIZE(PC_SIZE)
   ) dlx_toplevel (  // WARN: PARSER COMMENT, DO NOT CHANGE/REMOVE
       .dlx_iface(dlx_dut_iface)
   );
@@ -182,8 +196,6 @@ module Module_topTestbench;
     *******************************************/
 
   initial begin : PROC_GlobalSimulation  // fault simulation-independent
-
-    Class_DLX_Test test;
 
     /* TERMINAL AND BASH INTERACTION */
     // Install custom report server used by UVM macros for cleaner messages
@@ -216,8 +228,7 @@ module Module_topTestbench;
 
     // Pass Virtual DUV interface handle down to components through Config Object
     uvm_config_db#(virtual Iface_DLX #(
-      IR_SIZE, REG_FIELD_SIZE, ITYPE_IMM_FIELD_SIZE,
-      JTYPE_IMM_FIELD_SIZE, RF_REGBITS, RF_NUMREGS
+      .IR_SIZE(IR_SIZE), .PC_SIZE(PC_SIZE)
     ) )::set(
         null, "*", "dlx_dut_iface", dlx_dut_iface);
 
@@ -269,8 +280,8 @@ module Module_topTestbench;
       $sscanf(current_fault_line, "%s %d", current_fault, current_inj_value);
 
       // Memorize both in shared UVM DB variables "current_fault" and "current_inj_value"
-      uvm_config_db#(string)::set(null, "", "current_fault", current_fault);
-      uvm_config_db#(int)::set(null, "", "current_inj_value", current_inj_value);
+      uvm_config_db#(string)::set(null, "*", "current_fault", current_fault);
+      uvm_config_db#(int)::set(null, "*", "current_inj_value", current_inj_value);
 
       // Log
       `uvm_info("BLUE", $sformatf("### Injecting fault: %s ###", current_fault), UVM_MEDIUM);
@@ -295,12 +306,7 @@ module Module_topTestbench;
       *************************************/
 
     // Running single-time fault-free simulation test...
-    // run_test("Class_DLX_Test");
-
-    test = Class_DLX_Test::type_id::create("test");
-    // Connect top level event to Driver event
-    test.dlx_environment.dlx_agent.dlx_driver.random_program_loaded = random_program_loaded;
-    run_test("test");
+    run_test("Class_DLX_Test");
 
 
 `endif  // FAULT_INJECTION_CAMPAIGN

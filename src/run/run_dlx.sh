@@ -11,9 +11,12 @@ fi
 set -e
 
 
-# Get utilities 
+# Get utilities
 source ./colors.sh     # for print_<color> functions
 source ./vhdl_utils.sh # for using get_vhdl_testbench_entity_and_arch()
+shopt -s expand_aliases
+source $HOME/.bash_profile
+source $HOME/.bashrc
 setmentor # vlib, vcom, vsim
 
 ########### VARIABLES ###########
@@ -132,7 +135,7 @@ SESSION_NAME="DLX_Session"
 
 # Spawn a new QuestaSim window (GUI) and make it run
 # the initialization tcl script vsim_run_sim.do
-vsim "work.$tb_entity($tb_arch)" -t 10ps -voptargs=+acc \
+vsim -c "work.$tb_entity($tb_arch)" -t 10ps -voptargs=+acc \
   -do "set RUN_TIME $SIM_RUNTIME; do $RUN_DIR/vsim_run_sim.do" 2>&1 |
   grep -v '^#\s\+Time:' |
   while IFS= read -r line; do

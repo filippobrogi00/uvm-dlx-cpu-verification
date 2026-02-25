@@ -49,13 +49,15 @@ class Class_DLX_Agent extends uvm_agent;
   endfunction : build_phase
 
   /*
-  * CONNECT PHASE : Connect Sequencer to Driver if agent is active
+  * CONNECT PHASE :
+    * Connect Sequencer to Driver if agent is active.
   * */
   virtual function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
 
     // Connect Driver's Port to Sequencer's Export
     dlx_driver.seq_item_port.connect(dlx_sequencer.seq_item_export);
+
   endfunction : connect_phase
 endclass
 

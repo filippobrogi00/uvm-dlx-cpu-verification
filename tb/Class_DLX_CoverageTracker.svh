@@ -19,31 +19,21 @@ class Class_DLX_CoverageTracker extends uvm_subscriber #(Class_DLX_BaseSeqItem);
   uvm_analysis_imp #(Class_DLX_BaseSeqItem, Class_DLX_CoverageTracker) analysis_port_imp;
 
   // Handle to virtual DUV interface
-  virtual Iface_DLX #(NBITS) dlx_dut_iface;
+  virtual Iface_DLX #(
+      .PC_SIZE(PC_SIZE),
+      .IR_SIZE(IR_SIZE)
+  ) dlx_dut_iface;
 
   /*
   * COVERGROUPS for Functional Coverage
   * */
 
   // NOTE: "with function sample" => Covergroup parameterized with transaction item
-  covergroup Covergroup_DLX with function sample (Class_DLX_BaseSeqItem dlx_seqitem);
+  covergroup Covergroup_DLX with function sample (Class_DLX_BaseSeqItem current_instruction);
 
-    // Multi-bit
-    Coverpoint_DLX_PC_to_DP: coverpoint dlx_seqitem.DLX_PC_to_DP;
-    Coverpoint_DLX_IR_to_DP: coverpoint dlx_seqitem.DLX_IR_to_DP;
 
-    // Single bit
-    Coverpoint_IR_LATCH_EN: coverpoint dlx_seqitem.IR_LATCH_EN;
-    Coverpoint_NPC_LATCH_EN: coverpoint dlx_seqitem.NPC_LATCH_EN;
-    Coverpoint_RegA_LATCH_EN: coverpoint dlx_seqitem.RegA_LATCH_EN;
-    Coverpoint_SIGN_UNSIGN_EN: coverpoint dlx_seqitem.SIGN_UNSIGN_EN;
-    Coverpoint_RegIMM_LATCH_EN: coverpoint dlx_seqitem.RegIMM_LATCH_EN;
-    Coverpoint_JAL_EN: coverpoint dlx_seqitem.JAL_EN;
-    Coverpoint_RF_WE: coverpoint dlx_seqitem.RF_WE;
-
-    // Multi-bit
-    Coverpoint_S4_REG_ADD_WR_OUT: coverpoint dlx_seqitem.S4_REG_ADD_WR_OUT;
-    Coverpoint_S5_MUX_DATAIN_OUT: coverpoint dlx_seqitem.S5_MUX_DATAIN_OUT;
+    // TODO: DEFINE COVERPOINTS!
+    Coverpoint_instruction: coverpoint current_instruction.random_instruction;
 
   endgroup : Covergroup_DLX
 
@@ -68,8 +58,8 @@ class Class_DLX_CoverageTracker extends uvm_subscriber #(Class_DLX_BaseSeqItem);
   endfunction
 
   // Sample coverage at current time
-  virtual function void coverageSample(Class_DLX_BaseSeqItem dlx_seqitem);
-    Covergroup_DLX.sample(dlx_seqitem);
+  virtual function void coverageSample(Class_DLX_BaseSeqItem current_instruction);
+    Covergroup_DLX.sample(current_instruction);
   endfunction
 
   // Return coverage
@@ -87,7 +77,10 @@ class Class_DLX_CoverageTracker extends uvm_subscriber #(Class_DLX_BaseSeqItem);
     // coverage off b
 
     // Get interface from config DB
-    if (!uvm_config_db#(virtual Iface_DLX #(NBITS))::get(
+    if (!uvm_config_db#(virtual Iface_DLX #(
+            .PC_SIZE(PC_SIZE),
+            .IR_SIZE(IR_SIZE)
+        ))::get(
             this, "", "dlx_dut_iface", dlx_dut_iface
         )) begin
       `uvm_error("[COVERAGE TRACKER]", "Failed to get DUV interface")

@@ -30,7 +30,7 @@ class Class_SimpleReportServer extends uvm_report_server;
   string ENDSTRING = "\033[0m";
 
   // Constructor (uvm_report_server has no parameters)
-  function new();
+  function new(string name = "Class_SimpleReportServer", uvm_component parent = null);
     super.new();
   endfunction
 

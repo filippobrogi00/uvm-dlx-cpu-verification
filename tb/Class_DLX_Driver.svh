@@ -28,14 +28,20 @@ class Class_DLX_Driver extends uvm_driver #(Class_DLX_BaseSeqItem);
   /* CLASS MEMBERS */
 
   // DUV Virtual interface handle
-  virtual Iface_DLX #(NBITS) dlx_dut_iface;
+  virtual Iface_DLX #(
+      .PC_SIZE(PC_SIZE),
+      .IR_SIZE(IR_SIZE)
+  ) dlx_dut_iface;
   virtual Iface_Probe_IRAM dlx_iram_iface;
 
   // Counter for filling IRAM locations.
   int unsigned current_iram_loc = 0;
 
   // Event for global reset synchronization.
-  event random_program_loaded;
+  uvm_event event_random_program_loaded;
+
+  // Program size
+  int unsigned program_size;
 
   /*
   * BUILD PHASE : Check dlx_dut_iface DB variable exists
@@ -49,16 +55,33 @@ class Class_DLX_Driver extends uvm_driver #(Class_DLX_BaseSeqItem);
     // coverage off b
 
     // Get virtual DUV interface handle from DB
-    if (!uvm_config_db#(virtual Iface_DLX #(NBITS))::get(
-          this, "", "dlx_dut_iface", dlx_dut_iface
+    if (!uvm_config_db#(virtual Iface_DLX #(
+            .PC_SIZE(PC_SIZE),
+            .IR_SIZE(IR_SIZE)
+        ))::get(
+            this, "", "dlx_dut_iface", dlx_dut_iface
         )) begin
       `uvm_fatal("[DRIVER]", "Could not get handle to DUV interface!")
     end
 
+    // Get IRAM interface handle from DB
     if (!uvm_config_db#(virtual Iface_Probe_IRAM)::get(
-          this, "", "dlx_iram_iface", dlx_iram_iface
+            this, "", "dlx_iram_iface", dlx_iram_iface
         )) begin
       `uvm_fatal("[DRIVER]", "Could not get handle to IRAM interface!")
+    end
+
+    // Get program_size var from DB
+    if (!uvm_config_db#(int unsigned)::get(this, "", "PROGRAM_SIZE", program_size)) begin
+      `uvm_fatal("[DRIVER]", "Could not get PROGRAM_SIZE variabile from UVM DB!")
+    end
+
+    // Get event from UVM DB
+    if (!uvm_config_db#(uvm_event)::get(
+            this, "", "event_random_program_loaded", event_random_program_loaded
+        )) begin
+      `uvm_error("[MONITOR]",
+                 "Could not retreive \"event_random_program_loaded\" event from UVM DB!")
     end
 
     // coverage on b
@@ -80,8 +103,8 @@ class Class_DLX_Driver extends uvm_driver #(Class_DLX_BaseSeqItem);
     // Get current fault from UVM DB variable
     string current_fault;
     int    current_inj_value;
-    uvm_config_db#(string)::get(null, "", "current_fault", current_fault);
-    uvm_config_db#(int)::get(null, "", "current_inj_value", current_inj_value);
+    uvm_config_db#(string)::get(this, "", "current_fault", current_fault);
+    uvm_config_db#(int)::get(this, "", "current_inj_value", current_inj_value);
     uvm_hdl_force(current_fault, current_inj_value);
     `uvm_info("BLUE", $sformatf(
               "Injected fault stuck-at-%0d on %s", current_inj_value, current_fault), "UVM_MEDIUM");
@@ -97,8 +120,12 @@ class Class_DLX_Driver extends uvm_driver #(Class_DLX_BaseSeqItem);
     `uvm_info("BLUE", "Address\tContent\tInstruction", UVM_NONE);
 
     // Store program with additional DLX_CPU_NUMREGS STORE instructions at the end.
-    for ( current_iram_loc = 0; current_iram_loc < PROGRAM_SIZE-1+DLX_CPU_NUMREGS; current_iram_loc++ ) begin
-    // forever begin
+    for (
+        current_iram_loc = 0;
+        current_iram_loc < program_size - 1 + DLX_CPU_NUMREGS;
+        current_iram_loc++
+    ) begin
+      // forever begin
 
       // Get next random instruction item from Sequencer
       seq_item_port.get_next_item(current_instruction);
@@ -106,12 +133,17 @@ class Class_DLX_Driver extends uvm_driver #(Class_DLX_BaseSeqItem);
       /* Load currently generated instruction into the location */
       // FIXME: If not working, use force + release
       // (maybe release after the whole program has been executed).
-      dlx_iram_iface.IRAM_mem[current_iram_loc] = current_instruction;
+      dlx_iram_iface.IRAM_mem[current_iram_loc] = current_instruction.random_instruction.bits;
 
       /* Output to terminal the currently generated line, both as hexadecimal and mnemonic */
       `uvm_info("BLUE", $sformatf(
-        "0x%0x\t%0x\t%s", current_iram_loc*4, current_instruction, translate_instr_to_mnemonic(current_instruction)
-      ), UVM_MEDIUM);
+                "0x%0x\t%0x\t%s",
+                current_iram_loc * 4,
+                current_instruction.random_instruction,
+                translate_instr_to_mnemonic(
+                    current_instruction.random_instruction
+                )
+                ), UVM_MEDIUM);
 
       // Tell the sequencer that driver has finished driving current item
       seq_item_port.item_done();
@@ -122,15 +154,15 @@ class Class_DLX_Driver extends uvm_driver #(Class_DLX_BaseSeqItem);
     uvm_hdl_release(current_fault);
 `endif  // FAULT_INJECTION_CAMPAIGN
 
-  /**
+    /**
    * When program overwrite is finished, signal top testbench process
    * to de-assert reset signal to start simulating.
    */
-  ->random_program_loaded;
+    event_random_program_loaded.trigger();
 
   endtask : run_phase
 endclass
 
 
 
-`endif // CLASS_DLX_DRIVER_SVH
+`endif  // CLASS_DLX_DRIVER_SVH

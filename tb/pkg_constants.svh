@@ -39,28 +39,11 @@ package pkg_const;
   localparam int CW_SIZE = 18;  // Control Word Size
   localparam int MICROCODE_MEM_SIZE = 62;  // Number of uCode memory words
 
-  /* IRAM constants */
-  localparam int IRAM_DEPTH = 48;  // Number of IRAM words (locations)
-  localparam int IRAM_WORD_SIZE = 32;  // Bits of a IRAM word
-
   /* CONSTRAINED RANDOM GENERATION CONSTANTS */
-  // Max and min values
-  localparam int MIN_VALUE_NBITS_SIGNED = -(2 ** (NBITS - 1));
-  localparam int MAX_VALUE_NBITS_SIGNED = (2 ** (NBITS - 1)) - 1;
-  localparam int MIN_VALUE_NBITS_UNSIGNED = 0;
-  localparam int MAX_VALUE_NBITS_UNSIGNED = (2 ** NBITS) - 1;
   // Generation probabilities
   localparam int PROB_HIGH = 10;
   localparam int PROB_MED = 5;
   localparam int PROB_LOW = 1;
-
-
-  // CURRENT DLX PROGRAM COUNTER VALUE
-  // logic [PC_SIZE-1:0] DLX_PC = uvm_top.dlx_toplevel.DLX_inst.PC;
-
-  // CURRENT DLX INSTRUCTION REGISTER CONTENT
-  // logic [IR_SIZE-1:0] DLX_IR = uvm_top.dlx_toplevel.DLX_inst.IR;
-
 
   /* ALU Operations */
 
@@ -80,6 +63,10 @@ package pkg_const;
   /* Instruction field aliases */
   // NOTE: Immediate fields are signed because of constraint-compliance when
   // constraining them to signed values.
+
+  // Used to define IR_SIZE-long bit packed bit arrays.
+  typedef logic [IR_SIZE-1:0] register_packed_t;
+  typedef logic register_unpacked_t[IR_SIZE-1:0];
 
   // Intruction fields types
   typedef logic [OPCODE_FIELD_SIZE-1:0] opcode_field_t;
@@ -240,18 +227,47 @@ package pkg_const;
   /* RANDOM TEST PROGRAMS-RELATED VARIABLES */
   localparam int unsigned DRAM_SIZE = 32;
 
-  // Current file in which to write the test program
-  string currentFile = "";
+  /*****************************
+   * MEMORY-SPECIFIC CONSTANTS *
+   *****************************/
+  /*** IRAM ***/
+  localparam int IRAM_DEPTH = 48;  // Number of IRAM words (locations)
+  localparam int IRAM_WORD_SIZE = 32;  // Bits of a IRAM word
+  // (Word Size x Depth) IRAM Memory matrix type.
+  // NOTE: Since this must mimick VHDL IRAM Type, rows and columns are inverted.
+  typedef logic [IRAM_WORD_SIZE] iram_mem_t[IRAM_DEPTH];
 
-  /***************************
-   * IRAM-SPECIFIC CONSTANTS *
-   ***************************/
-  // (Word Size x Depth) IRAM Memory matrix type
-  typedef logic [IRAM_DEPTH][IRAM_WORD_SIZE] iram_mem_t;
+  /*** DRAM ***/
+  localparam int DRAM_DEPTH = 48;  // Number of DRAM words (locations)
+  localparam int DRAM_WORD_SIZE = 32;  // Bits of a DRAM word
+  // NOTE: Since this must mimick VHDL IRAM Type, rows and columns are inverted.
+  typedef logic [DRAM_WORD_SIZE] dram_mem_t[DRAM_DEPTH];
 
   /************
   * FUNCTIONS *
   ************/
+
+  /*** -- CONSTRAINED RANDOM GENERATION -- ***/
+
+  // Get minimum signed value on nbits
+  function int signed get_min_value_signed(int nbits);
+    return -(2 ** (nbits - 1));
+  endfunction
+  // Get maximum signed value on nbits
+  function int signed get_max_value_signed(int nbits);
+    return (2 ** (nbits - 1)) - 1;
+  endfunction
+  // Get minimum unsigned value on nbits
+  function int unsigned get_min_value_unsigned(int nbits);
+    return 0;
+  endfunction
+  // Get maximum unsigned value on nbits
+  function int unsigned get_max_value_unsigned(int nbits);
+    return (2 ** nbits) - 1;
+  endfunction
+
+
+  /*** -- INSTRUCTIONS PROCESSING -- ***/
 
   // NOTE: Disable coverage for these functions because they are
   // only used for CRG, and not in "runtime" code.
@@ -345,9 +361,7 @@ package pkg_const;
     end
   endfunction
 
-  /*******************************************
-   *** RANDOM PROGRAM GENERATION FUNCTIONS ***
-   *******************************************/
+  /*** -- RANDOM PROGRAM GENERATION -- ***/
 
   // @brief:  Given an I/J-TYPE instruction, returns the corresponding mnemonic
   //          OPCODE field string to be used when writing a program.
@@ -486,9 +500,7 @@ package pkg_const;
   endfunction
 
 
-  /******************************************
-   *** FAULT INJECTION CAMPAIGN FUNCTIONS ***
-   ******************************************/
+  /*** -- FAULT INJECTION CAMPAIGN -- ***/
 
   // @brief Save current detected faults count into file
   // @params:

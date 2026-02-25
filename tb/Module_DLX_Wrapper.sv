@@ -21,21 +21,17 @@ module Module_DLX_Wrapper #(
    DLX_inst ( // WARN: PARSER COMMENT, DO NOT CHANGE/REMOVE
       // Inputs
       .Clk                  (dlx_iface.Clk),
-      .nRst                 (dlx_iface.nRst),
-      .DLX_VERIF_MODE       (dlx_iface.DLX_VERIF_MODE),
-      .DLX_DRAM_WE_in       (dlx_iface.DLX_DRAM_WE_in),
-      .DLX_DRAM_RE_in       (dlx_iface.DLX_DRAM_RE_in),
-      .DLX_DRAM_ADDR_in     (dlx_iface.DLX_DRAM_ADDR_in),
-      .DLX_DRAM_DATAIN_in   (dlx_iface.DLX_DRAM_DATAIN_in),
-      // Output
-      .DLX_DRAM_Out   (dlx_iface.DLX_DRAM_Out)
+      .nRst                 (dlx_iface.nRst)
   );
 
   // Use a Probe interface to access internal PC and IR DUV signals.
   bind DLX_inst Iface_Probe_PCIR bind_inst_PCIR (PC, IR);
 
-  // Use another Proce interface to access IRAM contents (to be filled with random program)
-  bind DLX_inst Iface_Probe_IRAM bind_inst_IRAM (IRAM_mem, FIRMWARE_LOADED);
+  // Use another Probe interface to access IRAM contents (to be filled with random program)
+  bind DLX_inst.IRAM_I Iface_Probe_IRAM bind_inst_IRAM (IRAM_mem, FIRMWARE_LOADED);
+
+  // Use a third interface to access DRAM signals
+  bind DLX_inst.DRAM_I Iface_Probe_DRAM bind_inst_DRAM (DRAM_mem);
 
 endmodule
 
