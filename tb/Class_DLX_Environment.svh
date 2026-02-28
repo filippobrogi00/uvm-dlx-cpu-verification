@@ -12,7 +12,7 @@
 * */
 
 class Class_DLX_Environment extends uvm_env;
-  // Register to Factory
+  /* Factory */
   // coverage off bcs
   `uvm_component_utils(Class_DLX_Environment)
   // coverage on bcs

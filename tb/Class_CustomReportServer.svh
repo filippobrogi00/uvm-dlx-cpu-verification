@@ -39,10 +39,39 @@ class Class_SimpleReportServer extends uvm_report_server;
                                           string message, string filename, int line);
 
     // coverage off
-
-
     // Just return the message body without hierarchy info
     string formattedMessage = "";
+
+    // Always show FATAL, ERROR, WARNING with full details — never hide them
+    if (severity == UVM_FATAL) begin
+      return $sformatf(
+          "%s[UVM_FATAL] [%s] %s (%s:%0d)%s",
+          colors[BOLD_RED],
+          id,
+          message,
+          filename,
+          line,
+          ENDSTRING
+      );
+    end
+
+    if (severity == UVM_ERROR) begin
+      return $sformatf("%s[UVM_ERROR] [%s] %s (%s:%0d)%s", colors[RED], id, message, filename, line,
+                       ENDSTRING);
+    end
+
+    if (severity == UVM_WARNING) begin
+      return $sformatf(
+          "%s[UVM_WARNING] [%s] %s (%s:%0d)%s",
+          colors[YELLOW],
+          id,
+          message,
+          filename,
+          line,
+          ENDSTRING
+      );
+    end
+
 
     // Add ANSI escape code based on severity level
     // NOTE: Severities are UVM_INFO, UVM_WARNING, UVM_ERROR, UVM_FATAL
@@ -61,6 +90,14 @@ class Class_SimpleReportServer extends uvm_report_server;
 
     return formattedMessage;
   endfunction
+
+
+  // virtual function void execute_report_message(uvm_report_message report_message,
+  //                                              string composed_message);
+  //   // Always call parent for FATAL/ERROR — ensures $fatal/$finish is triggered
+  //   super.execute_report_message(report_message, composed_message);
+  // endfunction : execute_report_message
+
 
   /* Redefined message reporting functions */
   //static function void uvm_report_green(string message);

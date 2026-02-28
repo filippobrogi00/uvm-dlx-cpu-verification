@@ -23,7 +23,7 @@ architecture dlx_rtl of DLX_lockstep is
 
   component IRAM is
     generic (
-      RAM_DEPTH : integer := 1024;
+      RAM_DEPTH : integer := 48;
       I_SIZE    : integer := 32
     );
     port (
@@ -308,6 +308,10 @@ begin -- DLX
   PC_to_IRAM <= to_StdLogicVector(to_bitvector(PC) srl 2);
 
   IRAM_I : component IRAM
+    generic map(
+      I_SIZE    => DLX_RAM_SIZE,
+      RAM_DEPTH => DLX_IRAM_DEPTH
+    )
     port map(
       nRst => nRst,
       Addr => PC_to_IRAM,
@@ -318,6 +322,10 @@ begin -- DLX
   -- DRAM
   ----------------------------------------------------------------
   DRAM_I : component DRAM
+    generic map(
+      D_SIZE    => DLX_RAM_SIZE,
+      RAM_DEPTH => DLX_DRAM_DEPTH
+    )
     port map(
       nRst    => nRst,
       DRAM_WE => DRAM_WE_i,

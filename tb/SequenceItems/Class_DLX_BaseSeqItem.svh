@@ -30,6 +30,9 @@ class Class_DLX_BaseSeqItem extends uvm_sequence_item;
 
   // IR used to randomize instruction fields
   randc instr_t random_instruction;
+`ifdef FAULT_INJECTION_CAMPAIGN
+	logic mismatchFlag;
+`endif
 
   // Policy List
   rand Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem) policy_list[$];
@@ -51,7 +54,12 @@ class Class_DLX_BaseSeqItem extends uvm_sequence_item;
    * PRE-RANDOMIZE: Link current object to Policy List.
    */
   function void pre_randomize();
-    foreach (policy_list[i]) policy_list[i].set_item(this);
+    // Class_DLX_PolicyBase#(Class_DLX_BaseSeqItem) null_policy =;
+    foreach (policy_list[i]) begin
+      if (policy_list[i] != null) begin
+        policy_list[i].set_item(this);
+      end
+    end
   endfunction
 
 

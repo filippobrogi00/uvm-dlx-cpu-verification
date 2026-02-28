@@ -10,7 +10,7 @@
   * Coverage Tracker, which then samples coverage.
 */
 class Class_DLX_CoverageTracker extends uvm_subscriber #(Class_DLX_BaseSeqItem);
-  // Register to Factory
+  /* Factory */
   // coverage off bcs
   `uvm_component_utils(Class_DLX_CoverageTracker)
   // coverage on bcs
@@ -31,9 +31,122 @@ class Class_DLX_CoverageTracker extends uvm_subscriber #(Class_DLX_BaseSeqItem);
   // NOTE: "with function sample" => Covergroup parameterized with transaction item
   covergroup Covergroup_DLX with function sample (Class_DLX_BaseSeqItem current_instruction);
 
-
     // TODO: DEFINE COVERPOINTS!
-    Coverpoint_instruction: coverpoint current_instruction.random_instruction;
+    itype_op: coverpoint current_instruction.random_instruction.itype.opcode iff (check_instr_type(
+        current_instruction.random_instruction
+    ) == I_TYPE) {
+      bins ADDI = {ITYPE_OPCODE_ADDI};
+      bins ADDUI = {ITYPE_OPCODE_ADDUI};
+      bins SUBI = {ITYPE_OPCODE_SUBI};
+      bins SUBUI = {ITYPE_OPCODE_SUBUI};
+      bins ANDI = {ITYPE_OPCODE_ANDI};
+      bins ORI = {ITYPE_OPCODE_ORI};
+      bins XORI = {ITYPE_OPCODE_XORI};
+      bins SLLI = {ITYPE_OPCODE_SLLI};
+      bins NOP = {ITYPE_OPCODE_NOP};
+      bins SRLI = {ITYPE_OPCODE_SRLI};
+      bins SRAI = {ITYPE_OPCODE_SRAI};
+      bins SEQI = {ITYPE_OPCODE_SEQI};
+      bins SNEI = {ITYPE_OPCODE_SNEI};
+      bins SLTI = {ITYPE_OPCODE_SLTI};
+      bins SGTI = {ITYPE_OPCODE_SGTI};
+      bins SLEI = {ITYPE_OPCODE_SLEI};
+      bins SGEI = {ITYPE_OPCODE_SGEI};
+      bins LW = {ITYPE_OPCODE_LW};
+      bins SW = {ITYPE_OPCODE_SW};
+      bins SLTUI = {ITYPE_OPCODE_SLTUI};
+      bins SGTUI = {ITYPE_OPCODE_SGTUI};
+      bins SLEUI = {ITYPE_OPCODE_SLEUI};
+      bins SGEUI = {ITYPE_OPCODE_SGEUI};
+      bins illegal = default;
+    }
+
+    rtype_op: coverpoint current_instruction.random_instruction.rtype.func iff (check_instr_type(
+        current_instruction.random_instruction
+    ) == R_TYPE) {
+      bins SLL = {RTYPE_FUNC_SLL};
+      bins SRL = {RTYPE_FUNC_SRL};
+      bins SRA = {RTYPE_FUNC_SRA};
+      bins ADD = {RTYPE_FUNC_ADD};
+      bins ADDU = {RTYPE_FUNC_ADDU};
+      bins SUB = {RTYPE_FUNC_SUB};
+      bins SUBU = {RTYPE_FUNC_SUBU};
+      bins AND = {RTYPE_FUNC_AND};
+      bins OR = {RTYPE_FUNC_OR};
+      bins XOR = {RTYPE_FUNC_XOR};
+      bins SEQ = {RTYPE_FUNC_SEQ};
+      bins SNE = {RTYPE_FUNC_SNE};
+      bins SLT = {RTYPE_FUNC_SLT};
+      bins SGT = {RTYPE_FUNC_SGT};
+      bins SLE = {RTYPE_FUNC_SLE};
+      bins SGE = {RTYPE_FUNC_SGE};
+      bins SLTU = {RTYPE_FUNC_SLTU};
+      bins SGTU = {RTYPE_FUNC_SGTU};
+      bins SLEU = {RTYPE_FUNC_SLEU};
+      bins SGEU = {RTYPE_FUNC_SGEU};
+      bins illegal = default;
+    }
+
+    jtype_op: coverpoint current_instruction.random_instruction.jtype.opcode iff (check_instr_type(
+        current_instruction.random_instruction
+    ) == J_TYPE) {
+      bins J = {JTYPE_OPCODE_J};
+      bins JAL = {JTYPE_OPCODE_JAL};
+      bins BEQZ = {JTYPE_OPCODE_BEQZ};
+      bins BNEZ = {JTYPE_OPCODE_BNEZ};
+    }
+
+    itype_rs1: coverpoint current_instruction.random_instruction.itype.rs1 iff (check_instr_type(
+        current_instruction.random_instruction
+    ) == I_TYPE) {
+      bins r0 = {0}; bins r1 = default;
+    }
+
+    itype_rd: coverpoint current_instruction.random_instruction.itype.rd iff (check_instr_type(
+        current_instruction.random_instruction
+    ) == I_TYPE) {
+      bins r0 = {0}; bins r1 = default;
+    }
+
+    itype_imm: coverpoint current_instruction.random_instruction.itype.imm iff (check_instr_type(
+        current_instruction.random_instruction
+    ) == I_TYPE) {
+      bins positive = {[0 : $]}; bins negative = {[$ : -1]};
+    }
+
+    rtype_rs1: coverpoint current_instruction.random_instruction.rtype.rs1 iff (check_instr_type(
+        current_instruction.random_instruction
+    ) == R_TYPE) {
+      bins r0 = {0}; bins r1 = default;
+    }
+
+    rtype_rs2: coverpoint current_instruction.random_instruction.rtype.rs2 iff (check_instr_type(
+        current_instruction.random_instruction
+    ) == R_TYPE) {
+      bins r0 = {0}; bins r1 = default;
+    }
+
+    rtype_rd: coverpoint current_instruction.random_instruction.rtype.rd iff (check_instr_type(
+        current_instruction.random_instruction
+    ) == R_TYPE) {
+      bins r0 = {0}; bins r1 = default;
+    }
+
+    jtype_imm: coverpoint current_instruction.random_instruction.jtype.imm iff (check_instr_type(
+        current_instruction.random_instruction
+    ) == J_TYPE) {
+      bins positive = {[0 : $]}; bins negative = {[$ : -1]};
+    }
+
+    i_cross_rs1: cross itype_op, itype_rs1;
+    i_cross_rd: cross itype_op, itype_rd;
+    i_cross_imm: cross itype_op, itype_imm;
+
+    r_cross_rs1: cross rtype_op, rtype_rs1;
+    r_cross_rs2: cross rtype_op, rtype_rs2;
+    r_cross_rd: cross rtype_op, rtype_rd;
+
+    j_cross_imm: cross jtype_op, jtype_imm;
 
   endgroup : Covergroup_DLX
 
@@ -83,7 +196,7 @@ class Class_DLX_CoverageTracker extends uvm_subscriber #(Class_DLX_BaseSeqItem);
         ))::get(
             this, "", "dlx_dut_iface", dlx_dut_iface
         )) begin
-      `uvm_error("[COVERAGE TRACKER]", "Failed to get DUV interface")
+      `uvm_fatal("[COVERAGE TRACKER]", "Failed to get DUV interface")
     end
 
     // coverage on b

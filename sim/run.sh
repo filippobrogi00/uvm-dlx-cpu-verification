@@ -3,20 +3,20 @@
 #############################################
 ###### USAGE AND PARAMETERS PROCESSING ######
 #############################################
-# Use case 1: ./run.sh                       run RTL simulation with default (100) sequence items
-# Use case 2: ./run.sh 1000                  run RTL simulation with 1000 sequence items
-# Use case 3: ./run.sh 1000 postsyn          run post-synthesis GLN simulation with 1000 sequence items
-# Use case 4: ./run.sh 1000 faultsim         run fault simulation with 1000 sequence items and fault list file
+# Use case 1: ./run.sh                       run RTL simulation with default (10) Test runs
+# Use case 2: ./run.sh 1000                  run RTL simulation with 1000 Test runs
+# Use case 3: ./run.sh 1000 postsyn          run post-synthesis GLN simulation with 1000 Test runs
+# Use case 4: ./run.sh 1000 faultsim         run fault simulation with 1000 Test runs and fault list file
 
 # Print usage
-if [[ $# -ne 1 && $# -ne 2 ]]; then
-  echo "Usage: $0 <number of sequence items per sequence to generate> [postsyn|faultsim]"
+if [[ $# -gt 2 ]]; then
+  echo "Usage: $0 <number of Test runs per sequence to generate> [postsyn|faultsim]"
   exit 1
 fi
 
-# If first arg is a string, default to 100 sequence items
+# If first arg is a string, default to 1 Test run
 if [[ "$1" =~ ^[a-zA-Z]+$ ]]; then
-  NUM_SEQITEMS=100
+  NUM_TESTS=10
 fi
 
 # Check second argument allowed values
@@ -166,6 +166,7 @@ compile_files() {
     ;;
   SYSTEMVERILOG)
     ext="sv"
+    #compiler="vlog -sv -mixedsvvh -work work +cover=bcesft" # enable mixed-language
     compiler="vlog -sv -mixedsvvh -work work +cover=bcesft" # enable mixed-language
     language="SYSTEMVERILOG"
     ;;
@@ -401,8 +402,9 @@ compile_files $TB_DIR SYSTEMVERILOG TESTBENCH
 
 # Compile C Golden Model
 cd $TB_DIR/golden/
-make all
+make all #to_debug=yes
 cd -
+vlog -dpiheader dpi_header.h $TB_DIR/golden/cpu_model/cpu_model.c
 
 ############################################################
 #### DEFINE COVERAGE TYPES AND ENABLE COVERAGE TRACKING ####
@@ -452,18 +454,18 @@ print_green "############ SIMULATION: ############ "
 ########## vsim parameters ##########
 SIM_TIMESCALE="10ps"
 SIM_OPTIONS="-sv_seed random -onfinish stop +UVM_NO_RELNOTES"
-NUM_SEQITEMS="100" # Default value, can be overridden by cmdline
+NUM_TESTS="10" # Default value, can be overridden by cmdline
 
-# Sequence Items override
+# Test runs override
 if [[ $# -eq 1 ]]; then
   # Override by passing in an argument to the script
-  NUM_SEQITEMS="$1"
+  NUM_TESTS="$1"
 elif [[ $# -eq 2 && faultsim_enabled -eq 1 ]]; then
   # If fault simulation enabled, set it to 1 for faster simulation
-  NUM_SEQITEMS=1
+  NUM_TESTS=1
 fi
 
-SIM_SEQITEMS="+NUM_SEQITEMS=${NUM_SEQITEMS}"
+SIM_TESTRUNS="+NUM_TESTS=${NUM_TESTS}"
 
 # Simulate using Questa and report both text and HTML coverage in their
 # respective directories ($COV_DIR and $COV_HTML_DIR).
@@ -503,7 +505,7 @@ if [[ postsyn_sim_enabled -eq 1 ]]; then
 
       # Run fault simulation
       colorize vsim -c -coverage "$tb_module_opt" \
-        -t $SIM_TIMESCALE $SIM_SEQITEMS $SIM_OPTIONS \
+        -t $SIM_TIMESCALE $SIM_TESTRUNS $SIM_OPTIONS \
          $SIM_FAULTSIM_OPTIONS \
         -do "$VSIM_RUN_AND_REPORT_COV"
 
@@ -514,10 +516,9 @@ if [[ postsyn_sim_enabled -eq 1 ]]; then
     # ---- POST-SYNTHESIS RTL SIMULATION ----
 
     # Run post-synthesis simulation with SDF back-annotation
-    colorize vsim
-    -sv_lib ../tb/golden/cpu_model ${ENVVAR_TB_TOPLEVEL_NAME} \
-		-c -coverage "$tb_module_opt" \
-    -t $SIM_TIMESCALE $SIM_SEQITEMS $SIM_OPTIONS \
+    colorize vsim -c \
+		-coverage "$tb_module_opt" \
+    -t $SIM_TIMESCALE $SIM_TESTRUNS $SIM_OPTIONS \
     -do "$VSIM_RUN_AND_REPORT_COV" \
     -sdftyp /${ENVVAR_TB_TOPLEVEL_NAME}/${wrapper_inst}/${dut_inst}=${SYN_DIR}/DP_DLX.sdf # specify SDF file
 
@@ -526,8 +527,10 @@ if [[ postsyn_sim_enabled -eq 1 ]]; then
 else
 
    # ---- FAULT-FREE RTL SIMULATION ----
-  colorize vsim -c -coverage "$tb_module_opt" \
-  -t $SIM_TIMESCALE $SIM_SEQITEMS $SIM_OPTIONS \
+  colorize vsim -c \
+	-sv_lib $TB_DIR/golden/cpu_model \
+  -coverage "$tb_module_opt" \
+  -t $SIM_TIMESCALE $SIM_TESTRUNS $SIM_OPTIONS \
   -do "$VSIM_RUN_AND_REPORT_COV"
 
 fi  # postsyn_sim_enabled -eq 1
@@ -556,7 +559,7 @@ fi
 ##################################################
 ####  FUNCTIONAL AND CODE COVERAGE REPORTING  ####
 ##################################################
-print_green "############ COVERAGE STATISTICS (n=${NUM_SEQITEMS}): ############ "
+print_green "############ COVERAGE STATISTICS (Test run ${NUM_TESTS} times): ############ "
 cov_print "$COV_DIR/cov_all.txt"
 cov_print "$COV_DIR/cov_branch.txt"
 cov_print "$COV_DIR/cov_cond.txt"

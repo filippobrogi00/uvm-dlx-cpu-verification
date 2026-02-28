@@ -61,37 +61,37 @@ endclass : Constraint_ITYPE_OPCODE_Invalid
 /************* RS1 CONSTRAINTS *************/
 
 /* Constrains RS1 field to be valid, among all possible registers */
-class Constraint_ITYPE_RS1_Valid extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
-  constraint Constr_RS1_Valid {
-    instr_seqitem.random_instruction.itype.rs1 inside {[0 : RF_NUMREGS - 1]};
+class Constraint_ITYPE_RS1_FullRange extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
+  constraint Constr_RS1_FullRange {
+    instr_seqitem.random_instruction.itype.rs1 inside {[0 : DLX_RF_NUMREGS - 1]};
   }
-endclass : Constraint_ITYPE_RS1_Valid
+endclass : Constraint_ITYPE_RS1_FullRange
 
 /* Constrains RS1 field to be valid, but only inside a restricted number of registers.
   Can be useful to mimick RAW, WAW and WAR hazards */
-class Constraint_ITYPE_RS1_ValidRestricted extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
-  constraint Constr_RS1_ValidRestricted {
+class Constraint_ITYPE_RS1_RestrictedRange extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
+  constraint Constr_RS1_RestrictedRange {
     instr_seqitem.random_instruction.itype.rs1 inside {[0 : NUMREGS_RESTRICTED]};
   }
-endclass : Constraint_ITYPE_RS1_ValidRestricted
+endclass : Constraint_ITYPE_RS1_RestrictedRange
 
 
 /************* RD CONSTRAINTS *************/
 
 /* Constrains RD field to be valid, among all possible registers */
-class Constraint_ITYPE_RD_Valid extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
-  constraint Constr_RD_Valid {
-    instr_seqitem.random_instruction.itype.rd inside {[0 : RF_NUMREGS - 1]};
+class Constraint_ITYPE_RD_FullRange extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
+  constraint Constr_RD_FullRange {
+    instr_seqitem.random_instruction.itype.rd inside {[0 : DLX_RF_NUMREGS - 1]};
   }
-endclass : Constraint_ITYPE_RD_Valid
+endclass : Constraint_ITYPE_RD_FullRange
 
 /* Constrains RD field to be valid, but only inside a restricted number of registers.
   Can be useful to mimick RAW, WAW and WAR hazards */
-class Constraint_ITYPE_RD_ValidRestricted extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
-  constraint Constr_RD_ValidRestricted {
+class Constraint_ITYPE_RD_RestrictedRange extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
+  constraint Constr_RD_RestrictedRange {
     instr_seqitem.random_instruction.itype.rs1 inside {[0 : NUMREGS_RESTRICTED]};
   }
-endclass : Constraint_ITYPE_RD_ValidRestricted
+endclass : Constraint_ITYPE_RD_RestrictedRange
 
 
 /************* IMM CONSTRAINTS *************/
@@ -159,6 +159,29 @@ endclass : Constraint_ITYPE_IMM_MinValue
 
 
 
+/************* LOAD/STORE OPERATIONS CONSTRAINTS *************/
+
+/* Constrains RS1 and IMM fields such that their sum is still a valid DRAM address */
+class Constraint_ITYPE_MEM_Valid extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
+  constraint Constr_MEM_Valid {
+    if (instr_seqitem.random_instruction.itype.opcode == ITYPE_OPCODE_SW
+        || instr_seqitem.random_instruction.itype.opcode == ITYPE_OPCODE_LW) {
+      instr_seqitem.random_instruction.itype.rs1 inside {0};
+      instr_seqitem.random_instruction.itype.imm inside {[0 : DRAM_DEPTH - 1]};
+    }
+  }
+endclass : Constraint_ITYPE_MEM_Valid
+
+/* Constrains RS1 and IMM fields such that their sum could be an invalid DRAM address */
+class Constraint_ITYPE_MEM_Invalid extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
+  constraint Constr_MEM_Invalid {
+    if (instr_seqitem.random_instruction.itype.opcode == ITYPE_OPCODE_SW
+        || instr_seqitem.random_instruction.itype.opcode == ITYPE_OPCODE_LW) {
+      !(instr_seqitem.random_instruction.itype.rs1 inside {0});
+    }
+  }
+endclass : Constraint_ITYPE_MEM_Invalid
+
 
 
 // /**************** I-TYPE BASE SEQUENCE ITEM ****************
@@ -222,8 +245,8 @@ endclass : Constraint_ITYPE_IMM_MinValue
 // class Class_DLX_RandomITYPE_Constraint extends Class_DLX_BaseITYPE_Constraint;
 
 //   constraint Constr_Random_ITYPE {
-//     instr_seqitem.random_instruction.itype.rs1 inside {[0 : RF_NUMREGS - 1]};
-//     instr_seqitem.random_instruction.itype.rd inside {[0 : RF_NUMREGS - 1]};
+//     instr_seqitem.random_instruction.itype.rs1 inside {[0 : DLX_RF_NUMREGS - 1]};
+//     instr_seqitem.random_instruction.itype.rd inside {[0 : DLX_RF_NUMREGS - 1]};
 //     instr_seqitem.random_instruction.itype.imm inside { [-2**(ITYPE_IMM_FIELD_SIZE-1) : (2**(ITYPE_IMM_FIELD_SIZE-1)) -1 ] };
 //   }
 

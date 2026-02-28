@@ -9,7 +9,7 @@
 
 class Class_DLX_Agent extends uvm_agent;
 
-  // Register to Factory
+  /* Factory */
   // coverage off bcs
   `uvm_component_utils(Class_DLX_Agent)
   // coverage on bcs

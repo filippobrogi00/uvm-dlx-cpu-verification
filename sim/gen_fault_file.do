@@ -1,13 +1,33 @@
-#set signals [string map {/ .} [find signals -r Module_topTestbench.memwb_toplevel.DUT.*]]
-set signals [string map {/ .} [find signals $env(DUT_HIERARCHY).*]]
-#set signals [string map {/ .} [find signals -out $env(DUT_HIERARCHY).*]]
-set fo [open "faults.txt" "w"]	
+run -init
+
+#set signals "[string map {/ .} [find signals $env(DUT_HIERARCHY).*]] [string map {/ .} [find signals -r -in $env(DUT_HIERARCHY).*]] [string map {/ .} [find signals -r -out $env(DUT_HIERARCHY).*]]"
+
+
+#set signals "[find signals $env(DUT_HIERARCHY)/*] [find signals -r -in $env(DUT_HIERARCHY)/*] [find signals -r -out $env(DUT_HIERARCHY)/*]"
+set signals "[find signals -r $env(DUT_HIERARCHY)/*]"
+puts "\n\n\n\n\n\n"
+puts $signals
+
+set fo [open $env(FAULT_LIST_FILE) "w"]	
+
+#puts $env(DUT_HIERARCHY)
+#puts $env(FAULT_LIST_FILE)
 
 foreach signal $signals {
   set examine_out "[examine -radix binary,showbase $signal]"
   regexp {(\d*)} $examine_out sig_length
-  set signal_trimmed [string trimleft $signal "."]
+  set signal_trimmed [string trimleft $signal "/"]
+	#puts "$signal $signal_trimmed \n"
 
+  set clk_regexp [regexp {.*[Cc][Ll]?[Oo]?[Cc]?[Kk]} $signal]
+  set rst_regexp [regexp {.*[Rr][Ee]?[Ss][Ee]?[Tt][_]?[Nn]?} $signal]
+
+  # Exclude clock and reset signals from fault list (infinite simulation)
+  if { $clk_regexp || $rst_regexp } {
+    continue
+  }
+
+  # Else print fault to the file (both SA0 and SA1)
   if {$sig_length eq "" || $sig_length eq "1"} {
     puts $fo "$signal_trimmed 0"
     puts $fo "$signal_trimmed 1"
@@ -15,11 +35,12 @@ foreach signal $signals {
     for {set i 0} {$i < $sig_length} {incr i} {
       puts $fo "$signal_trimmed[$i] 0"
       puts $fo "$signal_trimmed[$i] 1"
-      
     }
   }
+
 
   #puts "$signal [examine -radix binary,showbase $signal]"
   #puts $fo "$signal 0"
   #puts $fo "$signal 1"
 }
+

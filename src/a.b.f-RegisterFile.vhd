@@ -66,12 +66,20 @@ begin
 
         -- Read from port 1
         if (RD1 = '1') then
-          OUT1 <= REGISTERS(to_integer(unsigned(ADD_RD1)));
+					if ((to_integer(unsigned(ADD_RD1))) = 0) then
+						OUT1 <= (others => '0');
+					else
+          	OUT1 <= REGISTERS(to_integer(unsigned(ADD_RD1)));
+					end if;
         end if;
 
         -- Read from port 2
         if (RD2 = '1') then
-          OUT2 <= REGISTERS(to_integer(unsigned(ADD_RD2)));
+					if ((to_integer(unsigned(ADD_RD2))) = 0) then
+						OUT2 <= (others => '0');
+					else
+						OUT2 <= REGISTERS(to_integer(unsigned(ADD_RD2)));
+					end if;
         end if;
       end if;
 

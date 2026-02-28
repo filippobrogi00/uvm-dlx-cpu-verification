@@ -259,92 +259,104 @@ begin -- DLX
       ALU_OUT         => ALU_OUT
     );
 
-  -- purpose: Instruction Register Process
-  -- type   : sequential
-  -- inputs : Clk, nRst, IRam_DOut, IR_LATCH_EN_i
-  -- outputs: IR_IN_i
-  IR_P : process (Clk, nRst) is
-  begin                -- process IR_P
+    -- purpose: Instruction Register Process
+    -- type   : sequential
+    -- inputs : Clk, nRst, IRam_DOut, IR_LATCH_EN_i
+    -- outputs: IR_IN_i
+    IR_P : process (Clk, nRst) is
+    begin                -- process IR_P
 
-    if (nRst = '0') then -- asynchronous reset (active low)
-      IR <= (others => '0');
-    elsif (Clk'event and Clk = '1') then -- rising clock edge
-      if (IR_LATCH_EN_i = '1') then
-        IR <= IRam_DOut;
+      if (nRst = '0') then -- asynchronous reset (active low)
+        IR <= (others => '0');
+      elsif (Clk'event and Clk = '1') then -- rising clock edge
+        if (IR_LATCH_EN_i = '1') then
+          IR <= IRam_DOut;
+        end if;
       end if;
-    end if;
 
-  end process IR_P;
+    end process IR_P;
 
-  -- purpose: Program Counter Process
-  -- type   : sequential
-  -- inputs : Clk, nRst, PC_BUS
-  -- outputs: IRam_Addr
-  PC_P : process (Clk, nRst) is
-  begin                -- process PC_P
+    -- purpose: Program Counter Process
+    -- type   : sequential
+    -- inputs : Clk, nRst, PC_BUS
+    -- outputs: IRam_Addr
+    PC_P : process (Clk, nRst) is
+    begin                -- process PC_P
 
-    if (nRst = '0') then -- asynchronous reset (active low)
-      PC <= (others => '0');
-    elsif (Clk'event and Clk = '1') then -- rising clock edge
-      if (PC_LATCH_EN_i = '1') then
-        PC <= PC_BUS;
+      if (nRst = '0') then -- asynchronous reset (active low)
+        PC <= (others => '0');
+      elsif (Clk'event and Clk = '1') then -- rising clock edge
+        if (PC_LATCH_EN_i = '1') then
+          if (unsigned(PC_BUS) < to_unsigned(DLX_IRAM_DEPTH, PC_SIZE)) then
+            PC <= PC_BUS;
+          else
+            PC <= (others => '0');
+          end if;
+        end if;
       end if;
-    end if;
 
-  end process PC_P;
+    end process PC_P;
 
-  -- ********************************* Control Unit Instantiation *********************************
-  CU_I : component dlx_cu
-    port map(
-      Clk             => Clk,
-      nRst            => nRst,
-      IR_IN           => IRam_DOut,
-      -- STAGE 1
-      IR_LATCH_EN     => IR_LATCH_EN_i,
-      NPC_LATCH_EN    => NPC_LATCH_EN_i,
-      -- STAGE 2
-      RegA_LATCH_EN   => RegA_LATCH_EN_i,
-      SIGN_UNSIGN_EN  => SIGN_UNSIGN_EN_i,
-      RegIMM_LATCH_EN => RegIMM_LATCH_EN_i,
-      JAL_EN          => JAL_EN_i,
-      -- STAGE 3
-      MUXA_SEL        => MUX_A_SEL_i,
-      MUXB_SEL        => MUX_B_SEL_i,
-      ALU_OUTREG_EN   => ALU_OUTREG_EN_i,
-      EQ_COND         => EQ_COND_i,
-      JMP             => JMP_i,
-      EQZ_NEQZ        => EQZ_NEQZ_i,
-      ALU_OPCODE      => ALU_OPCODE_i,
-      -- STAGE 4
-      DRAM_WE         => DRAM_WE_i,
-      LMD_LATCH_EN    => LMD_LATCH_EN_i,
-      JUMP_EN         => JUMP_EN_i,
-      PC_LATCH_EN     => PC_LATCH_EN_i,
-      -- STAGE 5
-      WB_MUX_SEL      => WB_MUX_SEL_i,
-      RF_WE           => RF_WE_i
-    );
+    -- ********************************* Control Unit Instantiation *********************************
+    CU_I : component dlx_cu
+      port map(
+        Clk             => Clk,
+        nRst            => nRst,
+        IR_IN           => IRam_DOut,
+        -- STAGE 1
+        IR_LATCH_EN     => IR_LATCH_EN_i,
+        NPC_LATCH_EN    => NPC_LATCH_EN_i,
+        -- STAGE 2
+        RegA_LATCH_EN   => RegA_LATCH_EN_i,
+        SIGN_UNSIGN_EN  => SIGN_UNSIGN_EN_i,
+        RegIMM_LATCH_EN => RegIMM_LATCH_EN_i,
+        JAL_EN          => JAL_EN_i,
+        -- STAGE 3
+        MUXA_SEL        => MUX_A_SEL_i,
+        MUXB_SEL        => MUX_B_SEL_i,
+        ALU_OUTREG_EN   => ALU_OUTREG_EN_i,
+        EQ_COND         => EQ_COND_i,
+        JMP             => JMP_i,
+        EQZ_NEQZ        => EQZ_NEQZ_i,
+        ALU_OPCODE      => ALU_OPCODE_i,
+        -- STAGE 4
+        DRAM_WE         => DRAM_WE_i,
+        LMD_LATCH_EN    => LMD_LATCH_EN_i,
+        JUMP_EN         => JUMP_EN_i,
+        PC_LATCH_EN     => PC_LATCH_EN_i,
+        -- STAGE 5
+        WB_MUX_SEL      => WB_MUX_SEL_i,
+        RF_WE           => RF_WE_i
+      );
 
-  -- ********************************* Instruction RAM Instantiation *********************************
+      -- ********************************* Instruction RAM Instantiation *********************************
 
-  PC_to_IRAM <= to_StdLogicVector(to_bitvector(PC) srl 2); -- "srl" is "Shift Right Logical". Two shifts right is same as dividing "PC" by '4'. Must be done since IRAM is byte-addressable and not 4-byte addressable.
+      PC_to_IRAM <= to_StdLogicVector(to_bitvector(PC) srl 2); -- "srl" is "Shift Right Logical". Two shifts right is same as dividing "PC" by '4'. Must be done since IRAM is byte-addressable and not 4-byte addressable.
 
-  IRAM_I : component IRAM
-    port map(
-      nRst => nRst,
-      Addr => PC_to_IRAM,
-      Dout => IRam_DOut
-    );
+      IRAM_I : component IRAM
+        generic map(
+          I_SIZE    => DLX_RAM_SIZE,
+          RAM_DEPTH => DLX_IRAM_DEPTH
+        )
+        port map(
+          nRst => nRst,
+          Addr => PC_to_IRAM,
+          Dout => IRam_DOut
+        );
 
-  -- ********************************* Data RAM Instantiation *********************************
-  DRAM_I : component DRAM
-    port map(
-      nRst    => nRst,
-      DRAM_WE => DRAM_WE_i,
-      DRAM_RE => LMD_LATCH_EN_i,
-      DataIN  => DRAM_DATAIN_i,
-      ADDR    => DRAM_ADDR_i,
-      Dout    => DRAM_OUT_i
-    );
+        -- ********************************* Data RAM Instantiation *********************************
+        DRAM_I : component DRAM
+          generic map(
+            D_SIZE    => DLX_RAM_SIZE,
+            RAM_DEPTH => DLX_DRAM_DEPTH
+          )
+          port map(
+            nRst    => nRst,
+            DRAM_WE => DRAM_WE_i,
+            DRAM_RE => LMD_LATCH_EN_i,
+            DataIN  => DRAM_DATAIN_i,
+            ADDR    => DRAM_ADDR_i,
+            Dout    => DRAM_OUT_i
+          );
 
-end architecture dlx_rtl;
+        end architecture dlx_rtl;

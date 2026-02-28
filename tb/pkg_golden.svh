@@ -142,6 +142,22 @@ package pkg_goldenmodel;
   /* Reset CPU at startup */
   import "DPI-C" function void cpu_reset(chandle handle);
 
+  /* Get CPU IRAM data at specified address */
+  import "DPI-C" function int unsigned cpu_get_iram_location_data(
+    chandle handle,
+    int     addr
+  );
+
+  // NOTE: WARN: Must be kept in sync manually!
+  localparam int unsigned MODEL_DRAM_DEPTH = 48;
+  localparam int unsigned MODEL_IRAM_DEPTH = 1024;
+
+  /* Get DRAM data at addr */
+  import "DPI-C" function int unsigned cpu_get_dram_location_data(
+    chandle handle,
+    int     addr
+  );
+
 
   /********************
    * GLOBAL VARIABLES *

@@ -1,14 +1,26 @@
 // Copyright (c) 2026 Filippo Brogi, Giuseppe Maganuco, Mateus Ferreira. All Rights Reserved.
 
+`include "pkg_golden.svh"
+
 `ifndef PKG_CONSTANTS_SVH
 `define PKG_CONSTANTS_SVH
 
 package pkg_const;
+
   // Import UVM macros
   `include "uvm_macros.svh"
   import uvm_pkg::*;
+
+  // Include C Model DPI-C functions
+  import pkg_goldenmodel::*;
+
   // NOTE: Must be imported inside package, otherwise "scope error" arises.
   import "DPI-C" function string getenv(input string name);
+
+  // Debug helper macro
+  `define DEBUG(msg) `uvm_info("RED", $sformatf("[%0t] DEBUG: %s", $time, msg), UVM_MEDIUM)
+
+
   /************************
   ******* CONSTANTS *******
   *************************/
@@ -18,13 +30,8 @@ package pkg_const;
   /* Simulation constants */
   localparam time CLKPERIOD = 2ns;
 
-  /* General constants */
-  localparam int NBITS = 32;  // DLX CPU Bit width
-  localparam int DLX_CPU_NUMREGS = 32;  // Number of regs in the CPU
-
   /* Register File constants */
-  localparam int RF_NUMREGS = 32;  // Number of regs inside RF
-  localparam int RF_REGBITS = 32;  // Number of bits of RF registers
+  localparam int DLX_RF_NUMREGS = 32;  // Number of regs inside CPU's RF
 
   /* Instruction-specific constants */
   localparam int PC_SIZE = 32;  // Size of PC register
@@ -52,21 +59,20 @@ package pkg_const;
     I_TYPE,
     J_TYPE,
     R_TYPE
-  } INSTR_TYPE;
+  } instr_type_t;
 
   // Instruction operates on signed or unsigned immediate
   typedef enum {
     SIGN_TYPE,
     UNSIGN_TYPE
-  } INSTR_SIGN;
+  } instr_sign_t;
 
   /* Instruction field aliases */
   // NOTE: Immediate fields are signed because of constraint-compliance when
   // constraining them to signed values.
 
-  // Used to define IR_SIZE-long bit packed bit arrays.
-  typedef logic [IR_SIZE-1:0] register_packed_t;
-  typedef logic register_unpacked_t[IR_SIZE-1:0];
+  // Register type (packed)
+  typedef logic [IR_SIZE-1:0] reg_t;
 
   // Intruction fields types
   typedef logic [OPCODE_FIELD_SIZE-1:0] opcode_field_t;
@@ -75,24 +81,27 @@ package pkg_const;
   typedef logic signed [JTYPE_IMM_FIELD_SIZE-1:0] jtype_imm_field_t;
   typedef logic [FUNC_FIELD_SIZE-1:0] rtype_func_field_t;
 
-  // I_TYPE
+  // NOTE: The following are bit representations of instructions of
+  // how the
+
+  // I_TYPE  [ opcode(6) | rd(5) | rs1(5) | imm(16) ]
   typedef struct packed {
     opcode_field_t opcode;
-    reg_field_t rs1;
     reg_field_t rd;
+    reg_field_t rs1;
     itype_imm_field_t imm;
   } instr_itype_t;
 
-  // R_TYPE
+  // R_TYPE [ opcode(6) | rs2(5) | rs1(5) | rd(5) | func(11) ]
   typedef struct packed {
     opcode_field_t opcode;
-    reg_field_t rs1;
     reg_field_t rs2;
+    reg_field_t rs1;
     reg_field_t rd;
     rtype_func_field_t func;
   } instr_rtype_t;
 
-  // J_TYPE
+  // J_TYPE [ opcode(6) | imm(26) ]
   typedef struct packed {
     opcode_field_t opcode;
     jtype_imm_field_t imm;
@@ -100,7 +109,7 @@ package pkg_const;
 
   // General instruction type (could be each one of the types)
   typedef union packed {
-    logic [IR_SIZE-1:0] bits;  // Raw instruction bits
+    reg_t bits;  // Raw instruction bits
     instr_itype_t itype;  // Remaining fields interpreted as I_TYPE
     instr_rtype_t rtype;  // Remaining fields interpreted as R_TYPE
     instr_jtype_t jtype;  // Remaining fields interpreted as J_TYPE
@@ -224,14 +233,12 @@ package pkg_const;
   // mimicking hazards in program execution.
   const int unsigned NUMREGS_RESTRICTED = 4;
 
-  /* RANDOM TEST PROGRAMS-RELATED VARIABLES */
-  localparam int unsigned DRAM_SIZE = 32;
-
   /*****************************
    * MEMORY-SPECIFIC CONSTANTS *
    *****************************/
   /*** IRAM ***/
-  localparam int IRAM_DEPTH = 48;  // Number of IRAM words (locations)
+  // WARN: Needs to be kept in sync with Golden Model and DUT!
+  localparam int IRAM_DEPTH = 10240;  // Number of IRAM words (locations)
   localparam int IRAM_WORD_SIZE = 32;  // Bits of a IRAM word
   // (Word Size x Depth) IRAM Memory matrix type.
   // NOTE: Since this must mimick VHDL IRAM Type, rows and columns are inverted.
@@ -275,10 +282,9 @@ package pkg_const;
 
   // @brief Helper function to check type of instruction.
   // @return One of I_TYPE, R_TYPE, J_TYPE constants.
-  function INSTR_TYPE check_instr_type(logic [IR_SIZE-1:0] instruction);
+  function instr_type_t check_instr_type(instr_t instruction);
     // Outer Case: Based on the Instruction Opcode (R-type is 0x0)
-    logic [OPCODE_FIELD_SIZE-1:0] op;
-    assign op = instruction[31:26];
+    automatic opcode_field_t op = instruction.itype.opcode;
 
     case (op)
 
@@ -302,10 +308,8 @@ package pkg_const;
   // @params:
   //    instruction: IR content to be processed
   // @return One of SIGN_TYPE or UNSIGN_TYPE.
-  function INSTR_SIGN check_instr_sign(logic [IR_SIZE-1:0] instruction);
-
-    logic [OPCODE_FIELD_SIZE-1:0] op;
-    assign op = instruction[31:26];
+  function instr_sign_t check_instr_sign(instr_t instruction);
+    automatic opcode_field_t op = instruction.itype.opcode;
 
     if (check_instr_type(instruction) == I_TYPE) begin
       // Only check I_TYPE instructions
@@ -334,90 +338,89 @@ package pkg_const;
   //    instruction: IR content to be processed
   // @return: Corresponding bit array which has the instruction's fields
   // defined.
-  function instr_t get_instr_type(logic [IR_SIZE-1:0] instruction);
+  function instr_t get_instr_type(instr_t instruction);
     if (check_instr_type(instruction) == I_TYPE) begin
       // Assign I_TYPE fields to the bit array
       instr_itype_t itype_alias;
-      itype_alias.opcode = instruction[31:26];
-      itype_alias.rs1    = instruction[25:21];
-      itype_alias.rd     = instruction[20:16];
-      itype_alias.imm    = instruction[15:0];
+      itype_alias.opcode = instruction.itype.opcode;
+      itype_alias.rs1    = instruction.itype.rs1;
+      itype_alias.rd     = instruction.itype.rd;
+      itype_alias.imm    = instruction.itype.imm;
       return itype_alias;
     end else if (check_instr_type(instruction) == R_TYPE) begin
       // Assign R_TYPE fields to the bit array
       instr_rtype_t rtype_alias;
-      rtype_alias.opcode = instruction[31:26];
-      rtype_alias.rs1    = instruction[25:21];
-      rtype_alias.rs2    = instruction[20:16];
-      rtype_alias.rd     = instruction[15:11];
-      rtype_alias.func   = instruction[10:0];
+      rtype_alias.opcode = instruction.rtype.opcode;
+      rtype_alias.rs1    = instruction.rtype.rs1;
+      rtype_alias.rs2    = instruction.rtype.rs2;
+      rtype_alias.rd     = instruction.rtype.rd;
+      rtype_alias.func   = instruction.rtype.func;
       return rtype_alias;
     end else begin
       // Assign J_TYPE fields to the bit array
       instr_jtype_t jtype_alias;
-      jtype_alias.opcode = instruction[31:26];
-      jtype_alias.imm    = instruction[25:0];
+      jtype_alias.opcode = instruction.jtype.opcode;
+      jtype_alias.imm    = instruction.jtype.imm;
       return jtype_alias;
     end
   endfunction
 
-  /*** -- RANDOM PROGRAM GENERATION -- ***/
+  /*** -- DEBUGGING FUNCTIONS -- ***/
 
   // @brief:  Given an I/J-TYPE instruction, returns the corresponding mnemonic
   //          OPCODE field string to be used when writing a program.
   // @params:
   //    instruction: IR content to be processed
   // @return: Returns OPCODE mnemonic string for the instruction.
-  function string get_ijtype_opcode_string(logic [IR_SIZE-1:0] instruction);
+  function string get_ijtype_opcode_string(instr_t instruction);
 
     string retval;
 
     // Safety check
     if (check_instr_type(instruction) != R_TYPE) begin
 
-      case (instruction[31:26])
+      case (instruction.itype.opcode)
         // -- DLX Basic version:
 
         // J-TYPE
-        JTYPE_OPCODE_J:    $cast(retval, string '{"j"});
-        JTYPE_OPCODE_JAL:  $cast(retval, string '{"jal"});
-        JTYPE_OPCODE_BEQZ: $cast(retval, string '{"beqz"});
-        JTYPE_OPCODE_BNEZ: $cast(retval, string '{"bnez"});
+        JTYPE_OPCODE_J:    retval = "j";
+        JTYPE_OPCODE_JAL:  retval = "jal";
+        JTYPE_OPCODE_BEQZ: retval = "beqz";
+        JTYPE_OPCODE_BNEZ: retval = "bnez";
+
         // I-TYPE
-        ITYPE_OPCODE_ADDI: $cast(retval, string '{"addi"});
-        ITYPE_OPCODE_LW:   $cast(retval, string '{"lw"});
-        ITYPE_OPCODE_SW:   $cast(retval, string '{"sw"});
-        ITYPE_OPCODE_SUBI: $cast(retval, string '{"subi"});
-        ITYPE_OPCODE_ANDI: $cast(retval, string '{"andi"});
-        ITYPE_OPCODE_ORI:  $cast(retval, string '{"ori"});
-        ITYPE_OPCODE_XORI: $cast(retval, string '{"xori"});
-        ITYPE_OPCODE_SLLI: $cast(retval, string '{"slli"});
-        ITYPE_OPCODE_NOP:  $cast(retval, string '{"nop"});
-        ITYPE_OPCODE_SRLI: $cast(retval, string '{"srli"});
-        ITYPE_OPCODE_SNEI: $cast(retval, string '{"snei"});
-        ITYPE_OPCODE_SLEI: $cast(retval, string '{"slei"});
-        ITYPE_OPCODE_SGEI: $cast(retval, string '{"sgei"});
+        ITYPE_OPCODE_ADDI: retval = "addi";
+        ITYPE_OPCODE_LW:   retval = "lw";
+        ITYPE_OPCODE_SW:   retval = "sw";
+        ITYPE_OPCODE_SUBI: retval = "subi";
+        ITYPE_OPCODE_ANDI: retval = "andi";
+        ITYPE_OPCODE_ORI:  retval = "ori";
+        ITYPE_OPCODE_XORI: retval = "xori";
+        ITYPE_OPCODE_SLLI: retval = "slli";
+        ITYPE_OPCODE_NOP:  retval = "nop";
+        ITYPE_OPCODE_SRLI: retval = "srli";
+        ITYPE_OPCODE_SNEI: retval = "snei";
+        ITYPE_OPCODE_SLEI: retval = "slei";
+        ITYPE_OPCODE_SGEI: retval = "sgei";
 
         // -- DLX PRO version:
-        ITYPE_OPCODE_ADDUI: $cast(retval, string '{"addui"});
-        ITYPE_OPCODE_SUBUI: $cast(retval, string '{"subui"});
-        ITYPE_OPCODE_SRAI:  $cast(retval, string '{"srai"});
-        ITYPE_OPCODE_SEQI:  $cast(retval, string '{"seqi"});
-        ITYPE_OPCODE_SLTI:  $cast(retval, string '{"slti"});
-        ITYPE_OPCODE_SGTI:  $cast(retval, string '{"sgti"});
-        ITYPE_OPCODE_SLTUI: $cast(retval, string '{"sltui"});
-        ITYPE_OPCODE_SGTUI: $cast(retval, string '{"sgtui"});
-        ITYPE_OPCODE_SLEUI: $cast(retval, string '{"sleui"});
-        ITYPE_OPCODE_SGEUI: $cast(retval, string '{"sgeui"});
+        ITYPE_OPCODE_ADDUI: retval = "addui";
+        ITYPE_OPCODE_SUBUI: retval = "subui";
+        ITYPE_OPCODE_SRAI:  retval = "srai";
+        ITYPE_OPCODE_SEQI:  retval = "seqi";
+        ITYPE_OPCODE_SLTI:  retval = "slti";
+        ITYPE_OPCODE_SGTI:  retval = "sgti";
+        ITYPE_OPCODE_SLTUI: retval = "sltui";
+        ITYPE_OPCODE_SGTUI: retval = "sgtui";
+        ITYPE_OPCODE_SLEUI: retval = "sleui";
+        ITYPE_OPCODE_SGEUI: retval = "sgeui";
 
-        default: $cast(retval, string '{"XXX"});
+        default: retval = "UNKNOWN_IJTYPE_OPCODE";
       endcase
 
     end else begin
-      // coverage off
-      `uvm_error("RED", "get_ijtype_opcode_string(): Wrong instruction type!")
-      // coverage on
-      $cast(retval, string '{"ERR"});
+      // Return a string to say the OPCODE is neither I nor J type.
+      retval = "RTYPE_HAS_INVALID_IJTYPE_OPCODE";
     end
 
     return retval;
@@ -429,48 +432,47 @@ package pkg_const;
   // @params:
   //    instruction: IR content to be processed
   // @return: Returns OPCODE mnemonic string for the instruction.
-  function string get_rtype_func_string(logic [IR_SIZE-1:0] instruction);
+  function string get_rtype_func_string(instr_t instruction);
 
     string retval;
 
     // Safety check
-    if (check_instr_type(instruction[31:26]) == R_TYPE) begin
+    if (check_instr_type(instruction) == R_TYPE) begin
 
-      case (instruction[10:0])
+      case (instruction.rtype.func)
         // -- DLX Basic version
-        RTYPE_FUNC_SLL: $cast(retval, string '{"sll"});
-        RTYPE_FUNC_SRL: $cast(retval, string '{"srl"});
-        RTYPE_FUNC_ADD: $cast(retval, string '{"add"});
-        RTYPE_FUNC_SUB: $cast(retval, string '{"sub"});
-        RTYPE_FUNC_OR:  $cast(retval, string '{"or"});
-        RTYPE_FUNC_XOR: $cast(retval, string '{"xor"});
-        RTYPE_FUNC_SNE: $cast(retval, string '{"sne"});
-        RTYPE_FUNC_SLE: $cast(retval, string '{"sle"});
-        RTYPE_FUNC_SGE: $cast(retval, string '{"sge"});
+        RTYPE_FUNC_SLL: retval = "sll";
+        RTYPE_FUNC_SRL: retval = "srl";
+        RTYPE_FUNC_ADD: retval = "add";
+        RTYPE_FUNC_SUB: retval = "sub";
+        RTYPE_FUNC_AND: retval = "and";
+        RTYPE_FUNC_OR:  retval = "or";
+        RTYPE_FUNC_XOR: retval = "xor";
+        RTYPE_FUNC_SNE: retval = "sne";
+        RTYPE_FUNC_SLE: retval = "sle";
+        RTYPE_FUNC_SGE: retval = "sge";
 
         // -- DLX PRO version
-        RTYPE_FUNC_SRA:  $cast(retval, string '{"sra"});
-        RTYPE_FUNC_ADDU: $cast(retval, string '{"addu"});
-        RTYPE_FUNC_SUBU: $cast(retval, string '{"subu"});
-        RTYPE_FUNC_SEQ:  $cast(retval, string '{"seq"});
-        RTYPE_FUNC_SLT:  $cast(retval, string '{"slt"});
-        RTYPE_FUNC_SGT:  $cast(retval, string '{"sgt"});
-        RTYPE_FUNC_SLTU: $cast(retval, string '{"sltu"});
-        RTYPE_FUNC_SGTU: $cast(retval, string '{"sgtu"});
-        RTYPE_FUNC_SLEU: $cast(retval, string '{"sleu"});
-        RTYPE_FUNC_SGEU: $cast(retval, string '{"sgeu"});
+        RTYPE_FUNC_SRA:  retval = "sra";
+        RTYPE_FUNC_ADDU: retval = "addu";
+        RTYPE_FUNC_SUBU: retval = "subu";
+        RTYPE_FUNC_SEQ:  retval = "seq";
+        RTYPE_FUNC_SLT:  retval = "slt";
+        RTYPE_FUNC_SGT:  retval = "sgt";
+        RTYPE_FUNC_SLTU: retval = "sltu";
+        RTYPE_FUNC_SGTU: retval = "sgtu";
+        RTYPE_FUNC_SLEU: retval = "sleu";
+        RTYPE_FUNC_SGEU: retval = "sgeu";
 
-        default: $cast(retval, string '{"XXX"});
+        default: retval = "UNKNOWN_RTYPE_OPCODE";
       endcase
 
-      return retval;
-
     end else begin
-      // coverage off
-      `uvm_error("RED", "get_ijtype_opcode_string*(): Wrong instruction type!")
-      return "ERR";
-      // coverage on
+      // Return a string to say the FUNC is not R-type.
+      retval = "IJTYPE_HAS_INVALID_RTYPE_FUNC";
     end
+
+    return retval;
 
   endfunction : get_rtype_func_string
 
@@ -479,24 +481,206 @@ package pkg_const;
   //          the corresponding instruction mnemonic.
   // @params:
   //    instruction: IR content to be processed
-  // @return: Returns instruction mnemonic string.
-  function string translate_instr_to_mnemonic(logic [IR_SIZE-1:0] instruction);
+  // @return: Returns instruction OPCODE mnemonic string.
+  function string get_instr_mnemonic_opcode(instr_t instruction);
 
-    string            mnemonic;
+    string                 mnemonic;
 
-    static INSTR_TYPE instr_type = check_instr_type(instruction);
+    automatic instr_type_t instr_type = check_instr_type(instruction);
 
     if (instr_type == R_TYPE) begin
       mnemonic = get_rtype_func_string(instruction);
     end else if (instr_type == I_TYPE || instr_type == J_TYPE) begin
       mnemonic = get_ijtype_opcode_string(instruction);
     end else begin
-      `uvm_error("RED", "translate_instr_to_mnemonic(): No type match!")
-      $cast(mnemonic, string '{"XXX"});
+      `uvm_fatal("RED", "get_instr_mnemonic_opcode(): No type match!")
+      mnemonic = "INVALID_OPCODE";
     end
 
     return mnemonic;
 
+  endfunction
+
+  // NOTE: Useful for random program debugging purposes.
+  // @brief:  Given an instruction, prints it into its mnemonic format.
+  // @params:
+  //    instr: IR content to be processed
+  // @return: Returns full instruction mnemonic string.
+  function string get_instr_mnemonic(instr_t instr);
+
+    // Get OPCODE mnemonic
+    automatic string opcode_mnemonic = get_instr_mnemonic_opcode(instr);
+    automatic string ret_instr_mnemonic;
+
+    // Build detailed instruction string based on type
+    case (check_instr_type(
+        instr
+    ))
+
+      /* I-TYPE */
+      I_TYPE: begin
+        // Special format for NOP (no fields)
+        if (instr.itype.opcode == ITYPE_OPCODE_NOP) begin
+          ret_instr_mnemonic = $sformatf("%-8s", opcode_mnemonic);
+        end else if (instr.itype.opcode == ITYPE_OPCODE_LW) begin
+          // Special format for LW instructions: LW rd, imm(rs1)
+          ret_instr_mnemonic = $sformatf(
+              "%-8s r%0d, %0d(r%0d)",
+              opcode_mnemonic,
+              instr.itype.rd,
+              $signed(
+                  instr.itype.imm
+              ),
+              instr.itype.rs1
+          );
+        end else if (instr.itype.opcode == ITYPE_OPCODE_SW) begin
+          //Special format for LW instructions: SW imm(rs1), rd
+          ret_instr_mnemonic = $sformatf(
+              "%-8s %0d(r%0d), r%0d",
+              opcode_mnemonic,
+              $signed(
+                  instr.itype.imm
+              ),
+              instr.itype.rs1,
+              instr.itype.rd
+          );
+        end else begin
+          // Generic I-TYPE: opcode rd, rs1, imm
+          ret_instr_mnemonic = $sformatf(
+              "%-8s r%0d, r%0d, %0d",
+              opcode_mnemonic,
+              instr.itype.rd,
+              instr.itype.rs1,
+              $signed(
+                  instr.itype.imm
+              )
+          );
+        end
+      end
+
+      R_TYPE: begin
+        // opcode|func rd, rs1, rs2
+        ret_instr_mnemonic = $sformatf(
+            "%-8s r%0d, r%0d, r%0d  [func=0x%02h]",
+            opcode_mnemonic,
+            instr.rtype.rd,
+            instr.rtype.rs1,
+            instr.rtype.rs2,
+            instr.rtype.func
+        );
+      end
+
+      J_TYPE: begin
+        // opcode imm
+        ret_instr_mnemonic = $sformatf("%-8s 0x%0h", opcode_mnemonic, instr.jtype.imm);
+      end
+
+      default: begin
+        ret_instr_mnemonic = $sformatf("UNKNOWN [0x%08h]", instr.bits);
+      end
+
+    endcase
+
+    return ret_instr_mnemonic;
+
+  endfunction
+
+  // Prints the instruction mnemonic
+  function void print_instr_mnemonic(instr_t instruction);
+    `uvm_info("BLUE", $sformatf("\t%-24s", get_instr_mnemonic(instruction)), UVM_MEDIUM);
+  endfunction
+
+  /*** DRAM-SPECIFIC FUNCTIONS ***/
+  // Prints the instruction mnemonic, together with the memory address and hexadecimal content
+  function void print_dram_location_data(dram_mem_t dram, int addr);
+    `uvm_info("BLUE", $sformatf("0x%04h\t%08h", addr * 4, dram[addr]), UVM_MEDIUM);
+  endfunction
+
+  // Prints the entire DUV DRAM memory.
+  function void print_dram(dram_mem_t dram);
+    `uvm_info("GREEN", "======================== DUV DRAM CONTENTS: ========================",
+              UVM_MEDIUM)
+    `uvm_info("BLUE", "Address\tContent\t", UVM_MEDIUM);
+    foreach (dram[i]) begin
+      print_dram_location_data(dram, i);
+    end
+  endfunction
+
+
+
+  /*** IRAM-SPECIFIC FUNCTIONS ***/
+  // Prints the instruction mnemonic, together with the memory address and hexadecimal content
+  // NOTE: Reads via uvm_hdl_read because uvm_hdl_deposit bypasses interface bindings.
+  function void print_iram_location_data(iram_mem_t iram, int addr);
+    logic   [IRAM_WORD_SIZE-1:0] data;
+    instr_t                      instr;
+
+    if (!uvm_hdl_read(
+            $sformatf("/Module_topTestbench/dlx_toplevel/DLX_inst/IRAM_I/IRAM_mem(%0d)", addr), data
+        )) begin
+      `uvm_info("RED", $sformatf("[IRAM] Failed to read IRAM_mem(%0d)", addr), UVM_MEDIUM)
+      return;
+    end
+
+    instr = data;
+    `uvm_info("BLUE", $sformatf("0x%04h\t%08h\t%-24s", addr * 4, data, get_instr_mnemonic(instr)),
+              UVM_MEDIUM);
+  endfunction
+
+  // Prints the entire DUV IRAM memory.
+  function void print_iram(iram_mem_t iram);
+    `uvm_info("GREEN", "======================== DUV IRAM CONTENTS: ========================",
+              UVM_MEDIUM)
+    `uvm_info("BLUE", "Address\tContent\t\tInstruction ([rs1] [rs2] [rd] [imm/func])", UVM_MEDIUM);
+    foreach (iram[i]) begin
+      print_iram_location_data(iram, i);
+    end
+  endfunction
+
+
+
+  /*** GOLDEN MODEL-SPECIFIC FUNCTIONS ***/
+  // cpu_get_mem_data(handle, addr) -> DRAM
+  // cpu_get_iram_location_data(handle, addr) -> IRAM
+
+
+  /* Golden Model IRAM */
+  // Prints the instruction mnemonic, together with the memory address and hexadecimal content
+  function void print_model_iram_location_data(chandle handle, int addr);
+    automatic int unsigned instr = cpu_get_iram_location_data(handle, addr);
+    `uvm_info("BLUE", $sformatf("0x%04h\t%08h\t%-24s", addr * 4, instr, get_instr_mnemonic(instr)),
+              UVM_MEDIUM);
+  endfunction
+
+  // Prints the entire Golden Model IRAM memory.
+  function void print_model_iram(chandle handle);
+    automatic int i = 0;
+    `uvm_info("GREEN",
+              "======================== GOLDEN MODEL IRAM CONTENTS: ========================",
+              UVM_MEDIUM)
+    repeat (MODEL_IRAM_DEPTH) begin
+      print_model_iram_location_data(handle, i);
+      i++;
+    end
+  endfunction
+
+  /* Golden Model DRAM */
+  // Prints the location contents
+  function void print_model_dram_location_data(chandle handle, int addr);
+    automatic int unsigned data = cpu_get_mem_data(handle, addr);
+    `uvm_info("BLUE", $sformatf("0x%04h\t%08h", addr * 4, data), UVM_MEDIUM);
+  endfunction
+
+  // Prints the entire Golden Model DRAM memory.
+  function void print_model_dram(chandle handle);
+    automatic int i = 0;
+    `uvm_info("GREEN",
+              "======================== GOLDEN MODEL DRAM CONTENTS: ========================",
+              UVM_MEDIUM)
+    repeat (MODEL_DRAM_DEPTH) begin
+      print_model_dram_location_data(handle, i);
+      i++;
+    end
   endfunction
 
 

@@ -7,13 +7,18 @@
 `include "pkg_constants.svh"
 import pkg_const::*;
 
-// DUV Interface
+/**
+ * DUV interface for accessing/driving input/output DUV signals.
+ */
 interface Iface_DLX #(
     parameter int IR_SIZE = 32,
     parameter int PC_SIZE = 32
 ) (
-    input logic Clk,
-    input logic nRst  // active low
+`ifdef FAULT_INJECTION_CAMPAIGN
+    output wire logic mismatchFlag,
+`endif
+    input wire logic Clk,
+    input wire logic nRst  // active low
 );
 
   //   entity DLX is
@@ -27,47 +32,37 @@ interface Iface_DLX #(
   //   );
   // end entity DLX;
 
-
   /************
   *  MODPORTS *
   *************/
-  modport DUV(input Clk, nRst);
+  modport DUV(
+        // Testbench inputs as seen by DUT
+`ifdef FAULT_INJECTION_CAMPAIGN
+        input Clk, nRst,
+        output mismatchFlag
+`else
+        input Clk, nRst
+`endif
+  );
 
 endinterface : Iface_DLX
 
-
 /**
- * Probe interface used to access DUV internal signals PC and IR.
+ * Probe interface used to access the internal IR signal.
  */
-interface Iface_Probe_PCIR #(
-    parameter int PC_SIZE = 32,
-    parameter int IR_SIZE = 32
-) (
-    input logic [PC_SIZE-1:0] _PC,
-    input logic [IR_SIZE-1:0] _IR
+interface Iface_Probe_IR (
+    input wire instr_t IR
 );
 
-  logic [PC_SIZE-1:0] PC;
-  logic [PC_SIZE-1:0] IR;
-
-  assign PC = _PC;
-  assign IR = _IR;
-
-endinterface : Iface_Probe_PCIR
+endinterface : Iface_Probe_IR
 
 /**
  * Probe interface used to access DUV's internal IRAM memory.
  */
 interface Iface_Probe_IRAM (
-    input iram_mem_t _IRAM_mem,
-    input logic      _FIRMWARE_LOADED
+    input wire iram_mem_t IRAM_mem,
+    input wire logic      FIRMWARE_LOADED
 );
-
-  iram_mem_t IRAM_mem;
-  logic      FIRMWARE_LOADED;
-
-  assign IRAM_mem        = _IRAM_mem;
-  assign FIRMWARE_LOADED = _FIRMWARE_LOADED;
 
 endinterface : Iface_Probe_IRAM
 
@@ -76,12 +71,8 @@ endinterface : Iface_Probe_IRAM
  * Probe inteface used to access DUV's internal DRAM memory.
  */
 interface Iface_Probe_DRAM (
-    input dram_mem_t _DRAM_mem
+    input wire dram_mem_t DRAM_mem
 );
-
-  dram_mem_t DRAM_mem;
-
-  assign DRAM_mem = _DRAM_mem;
 
 endinterface : Iface_Probe_DRAM
 

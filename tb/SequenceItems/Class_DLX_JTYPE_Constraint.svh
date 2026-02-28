@@ -43,14 +43,20 @@ endclass : Constraint_JTYPE_OPCODE_Invalid
 
 
 /************* IMM CONSTRAINTS *************/
-
-/* Constrains IMM field to be valid */
-class Constraint_JTYPE_IMM_Valid extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
-  constraint Constr_IMM_Valid {
-    instr_seqitem.random_instruction.jtype.imm
-        inside {[-2 ** (JTYPE_IMM_FIELD_SIZE - 1) : (2 ** (JTYPE_IMM_FIELD_SIZE - 1)) - 1]};
+/* Constrains IMM field to be a forward branch */
+class Constraint_JTYPE_IMM_ValidForwardBranch extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
+  constraint Constr_IMM_ValidForwardBranch {
+    instr_seqitem.random_instruction.jtype.imm inside {[0 : IRAM_DEPTH - 1]};
   }
-endclass : Constraint_JTYPE_IMM_Valid
+endclass : Constraint_JTYPE_IMM_ValidForwardBranch
+
+/* Constrains IMM field to be outside the Insturction Memory (IRAM)  */
+class Constraint_JTYPE_IMM_InvalidBranch extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
+  constraint Constr_IMM_InvalidBranch {
+    !(instr_seqitem.random_instruction.jtype.imm inside {[0 : IRAM_DEPTH - 1]});
+  }
+endclass : Constraint_JTYPE_IMM_InvalidBranch
+
 
 /* Constrains IMM field to be zero */
 class Constraint_JTYPE_IMM_Zero extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
@@ -67,19 +73,6 @@ class Constraint_JTYPE_IMM_MinusOne extends Class_DLX_PolicyBase #(Class_DLX_Bas
   constraint Constr_IMM_MinusOne {instr_seqitem.random_instruction.jtype.imm inside {-1};}
 endclass : Constraint_JTYPE_IMM_MinusOne
 
-/* Constrains IMM field to be a target address inside the Instruction Memory (IRAM) */
-class Constraint_JTYPE_IMM_ValidBranch extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
-  constraint Constr_IMM_ValidBranch {
-    instr_seqitem.random_instruction.jtype.imm inside {[0 : IRAM_DEPTH - 1]};
-  }
-endclass : Constraint_JTYPE_IMM_ValidBranch
-
-/* Constrains IMM field to be outside the Insturction Memory (IRAM)  */
-class Constraint_JTYPE_IMM_InvalidBranch extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
-  constraint Constr_IMM_InvalidBranch {
-    !(instr_seqitem.random_instruction.jtype.imm inside {[0 : IRAM_DEPTH - 1]});
-  }
-endclass : Constraint_JTYPE_IMM_InvalidBranch
 
 
 

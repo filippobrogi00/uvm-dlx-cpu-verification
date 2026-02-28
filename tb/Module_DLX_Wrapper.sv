@@ -9,7 +9,12 @@ module Module_DLX_Wrapper #(
 );
 
   // Instantiate DUV and connect port signals to input interface.
+  
+`ifdef FAULT_INJECTION_CAMPAIGN
+  DLX_lockstep
+`else
   DLX
+`endif
   `ifndef POSTSYN_SIMULATION
     `ifndef FAULT_INJECTION_CAMPAIGN
       #(
@@ -20,18 +25,12 @@ module Module_DLX_Wrapper #(
   `endif // POSTSYN_SIMULATION
    DLX_inst ( // WARN: PARSER COMMENT, DO NOT CHANGE/REMOVE
       // Inputs
+`ifdef FAULT_INJECTION_CAMPAIGN
+      .MismatchFlag_out         (dlx_iface.mismatchFlag),
+`endif
       .Clk                  (dlx_iface.Clk),
       .nRst                 (dlx_iface.nRst)
   );
-
-  // Use a Probe interface to access internal PC and IR DUV signals.
-  bind DLX_inst Iface_Probe_PCIR bind_inst_PCIR (PC, IR);
-
-  // Use another Probe interface to access IRAM contents (to be filled with random program)
-  bind DLX_inst.IRAM_I Iface_Probe_IRAM bind_inst_IRAM (IRAM_mem, FIRMWARE_LOADED);
-
-  // Use a third interface to access DRAM signals
-  bind DLX_inst.DRAM_I Iface_Probe_DRAM bind_inst_DRAM (DRAM_mem);
 
 endmodule
 

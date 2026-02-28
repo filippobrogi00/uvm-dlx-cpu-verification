@@ -163,55 +163,55 @@ endclass : Constraint_RTYPE_OPCODEFUNC_Invalid
 /************* RS1 CONSTRAINTS *************/
 
 /* Constrains RS1 field to be valid, among all possible registers */
-class Constraint_RTYPE_RS1_Valid extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
-  constraint Constr_RS1_Valid {
-    instr_seqitem.random_instruction.rtype.rs1 inside {[0 : RF_NUMREGS - 1]};
+class Constraint_RTYPE_RS1_FullRange extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
+  constraint Constr_RS1_FullRange {
+    instr_seqitem.random_instruction.rtype.rs1 inside {[0 : DLX_RF_NUMREGS - 1]};
   }
-endclass : Constraint_RTYPE_RS1_Valid
+endclass : Constraint_RTYPE_RS1_FullRange
 
 /* Constrains RS1 field to be valid, but only inside a restricted number of registers.
   Can be useful to mimick RAW, WAW and WAR hazards */
-class Constraint_RTYPE_RS1_ValidRestricted extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
-  constraint Constr_RS1_ValidRestricted {
+class Constraint_RTYPE_RS1_RestrictedRange extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
+  constraint Constr_RS1_RestrictedRange {
     instr_seqitem.random_instruction.rtype.rs1 inside {[0 : NUMREGS_RESTRICTED]};
   }
-endclass : Constraint_RTYPE_RS1_ValidRestricted
+endclass : Constraint_RTYPE_RS1_RestrictedRange
 
 
 /************* RS2 CONSTRAINTS *************/
 
 /* Constrains RS2 field to be valid, among all possible registers */
-class Constraint_RTYPE_RS2_Valid extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
-  constraint Constr_RS2_Valid {
-    instr_seqitem.random_instruction.rtype.rs2 inside {[0 : RF_NUMREGS - 1]};
+class Constraint_RTYPE_RS2_FullRange extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
+  constraint Constr_RS2_FullRange {
+    instr_seqitem.random_instruction.rtype.rs2 inside {[0 : DLX_RF_NUMREGS - 1]};
   }
-endclass : Constraint_RTYPE_RS2_Valid
+endclass : Constraint_RTYPE_RS2_FullRange
 
 /* Constrains RS2 field to be valid, but only inside a restricted number of registers.
   Can be useful to mimick RAW, WAW and WAR hazards */
-class Constraint_RTYPE_RS2_ValidRestricted extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
-  constraint Constr_RS2_ValidRestricted {
+class Constraint_RTYPE_RS2_RestrictedRange extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
+  constraint Constr_RS2_RestrictedRange {
     instr_seqitem.random_instruction.rtype.rs2 inside {[0 : NUMREGS_RESTRICTED]};
   }
-endclass : Constraint_RTYPE_RS2_ValidRestricted
+endclass : Constraint_RTYPE_RS2_RestrictedRange
 
 
 /************* RD CONSTRAINTS *************/
 
 /* Constrains RD field to be valid, among all possible registers */
-class Constraint_RTYPE_RD_Valid extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
-  constraint Constr_RD_Valid {
-    instr_seqitem.random_instruction.rtype.rd inside {[0 : RF_NUMREGS - 1]};
+class Constraint_RTYPE_RD_FullRange extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
+  constraint Constr_RD_FullRange {
+    instr_seqitem.random_instruction.rtype.rd inside {[0 : DLX_RF_NUMREGS - 1]};
   }
-endclass : Constraint_RTYPE_RD_Valid
+endclass : Constraint_RTYPE_RD_FullRange
 
 /* Constrains RD field to be valid, but only inside a restricted number of registers.
   Can be useful to mimick RAW, WAW and WAR hazards */
-class Constraint_RTYPE_RD_ValidRestricted extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
-  constraint Constr_RD_ValidRestricted {
+class Constraint_RTYPE_RD_RestrictedRange extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
+  constraint Constr_RD_RestrictedRange {
     instr_seqitem.random_instruction.rtype.rs1 inside {[0 : NUMREGS_RESTRICTED]};
   }
-endclass : Constraint_RTYPE_RD_ValidRestricted
+endclass : Constraint_RTYPE_RD_RestrictedRange
 
 
 
@@ -230,9 +230,9 @@ endclass : Constraint_RTYPE_RD_ValidRestricted
 
 //   constraint Constr_Random_RTYPE {
 //     // Register fields constraints
-//     instr_seqitem.random_instruction.rtype.rs1 inside {[0 : DLX_CPU_NUMREGS - 1]};
-//     instr_seqitem.random_instruction.rtype.rs2 inside {[0 : DLX_CPU_NUMREGS - 1]};
-//     instr_seqitem.random_instruction.rtype.rd inside {[0 : DLX_CPU_NUMREGS - 1]};
+//     instr_seqitem.random_instruction.rtype.rs1 inside {[0 : DLX_RF_NUMREGS - 1]};
+//     instr_seqitem.random_instruction.rtype.rs2 inside {[0 : DLX_RF_NUMREGS - 1]};
+//     instr_seqitem.random_instruction.rtype.rd inside {[0 : DLX_RF_NUMREGS - 1]};
 //   }
 
 // endclass : Class_DLX_RandomRTYPE_Constraint

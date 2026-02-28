@@ -70,5 +70,5 @@ extract_wrapper_from_topleveltb() {
   echo "$instance_name"
 }
 
-extract_dut_from_wrappertb ../tb/Module_DLX_Wrapper.svh
+extract_dut_from_wrappertb ../tb/Module_DLX_Wrapper.sv
 extract_wrapper_from_topleveltb ../tb/Module_topTestbench.sv

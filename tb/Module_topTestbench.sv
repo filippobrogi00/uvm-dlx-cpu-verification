@@ -24,15 +24,19 @@ import pkg_goldenmodel::*;
 
 // Number of sequence items to generate (default value, can be overridden via
 // cmdline).
-// NOTE: Here numSeqItems is the number of instructions of randomly-generated test programs!
-int numSeqItems = 10;
+// NOTE: Here test_runs is the number of times the Test Class run_phase() will execute its function.
+int test_runs = 10;
 
 // Custom Report Server for cleaner messages
-`include "Class_SimpleReportServer.svh"
+`include "Class_CustomReportServer.svh"
 
-// Testbench Class files
-`include "Class_DLX_Sequence.svh"  // Sequence, Sequence Items, Constraints, Policies already included here
+/* Include Sequences headers */
+// Base Sequence, Sequence Items, Constraints, Policies already included here
+`include "Sequences/Class_DLX_RandomProgram_Sequence.svh"
+`include "Sequences/Class_DLX_Initialization_Sequence.svh"
+`include "Sequences/Class_DLX_FinalStore_Sequence.svh"
 // `include "Class_DLX_Backdoor.svh"
+/* Include other testbench headers */
 `include "Class_DLX_Driver.svh"
 `include "Class_DLX_Monitor.svh"
 `include "Class_DLX_Agent.svh"
@@ -61,9 +65,9 @@ module Module_topTestbench;
 
 `endif  // FAULT_INJECTION_CAMPAIGN
 
-  /******************************
-    * CLOCK AND RESET PROCESSES *
-    *****************************/
+  /*************************
+    * GLOBAL CLOCK PROCESS *
+    ************************/
 
   /**
     * Clock Generation Process
@@ -73,114 +77,121 @@ module Module_topTestbench;
     #(CLKPERIOD / 2) globalClk <= ~globalClk;
   end : PROC_ClockGen
 
-  /**
-    * Reset process (DUV has active low reset!)
-    */
+  /***********************************************************
+   * GLOBAL RESET AND SYNCHRONIZED PROGRAM EXECUTION PROCESS *
+   ***********************************************************/
+
+  // Active low global reset
   bit   globalRst_n;
+  // Event for signaling that the current program has been loaded into IRAM by Driver.
   uvm_event event_random_program_loaded;
+  // Event for signaling that the DUV has  finished executing the currently loaded program.
+  uvm_event event_program_finished_execution;
+  // Event for signaling that Monitor can start sniffing transaction on the DUV interface.
   uvm_event event_monitor_start_sniff;
-  initial begin : PROC_ResetDUT
-    // Before doing anything else, create events and pass them to components
-    // via UVM DB
-    event_random_program_loaded = new("event_random_program_loaded");
-    uvm_config_db#(uvm_event)::set(null, "*", "event_random_program_loaded", event_random_program_loaded);
-    event_monitor_start_sniff = new("event_monitor_start_sniff");
-    uvm_config_db#(uvm_event)::set(null, "*", "event_monitor_start_sniff", event_monitor_start_sniff);
 
-    globalRst_n <= 1'b1;  // reset not active
-    #(CLKPERIOD * 10) globalRst_n <= 1'b0;  // assert after 10 CCs
-    /*  Wait until firmware is loaded by the testbench */
-    event_random_program_loaded.wait_trigger();
-    globalRst_n <= 1'b1;  // DUV now ready to operate
-    /* Signal Monitor to start sniffing for memory operations. */
-    event_monitor_start_sniff.trigger();
-  end : PROC_ResetDUT
-
-  /*************************
-   * INTERNAL DUV STROBING *
-   *************************/
-
-  /* Internal DUV signals */
-  logic      [PC_SIZE-1:0] DLX_PC;
-  logic      [IR_SIZE-1:0] DLX_IR;
-  iram_mem_t               DLX_IRAM;
-  logic                    DLX_FIRMWARE_LOADED;
-  dram_mem_t               DLX_DRAM;
-
-  always_comb begin : PROC_MemoryStrobe
-    // IRAM
-    assign DLX_IRAM = dlx_toplevel.DLX_inst.IRAM_I.IRAM_mem;
-    assign DLX_FIRMWARE_LOADED = dlx_toplevel.DLX_inst.IRAM_I.FIRMWARE_LOADED;
-    // DRAM
-    assign DLX_DRAM = dlx_toplevel.DLX_inst.DRAM_I.DRAM_mem;
-  end : PROC_MemoryStrobe
-
-  /**
-   * Internal strobe process for getting new PC and IR at every CC.
-   */
-  always_ff @(globalClk) begin : PROC_StrobePCIR
-    /* Get new values of internal signals */
-    DLX_PC <= dlx_toplevel.DLX_inst.bind_inst_PCIR.PC;
-    DLX_IR <= dlx_toplevel.DLX_inst.bind_inst_PCIR.IR;
-  end : PROC_StrobePCIR
-
-  /*********************
-   * PROGRAM EXECUTION *
-   *********************/
   /**
    * Process to handle program execution:
    *  Synchronizes components
    */
   initial begin : PROC_ProgramExecution
-    int unsigned program_size;
+    $display("[%0t] DEBUG: PROC_ProgramExecution started", $time);
 
-    // Wait for the program to be loaded
-    event_random_program_loaded.wait_trigger();
-    if (!uvm_config_db#(int unsigned)::get(null, "", "PROGRAM_SIZE", program_size)) begin
-      `uvm_fatal("Module_topTestbench", "Could not get PROGRAM_SIZE variable from UVM DB!")
-    end
+    /* Before doing anything else, create events and pass them to components via UVM DB */
+    event_random_program_loaded = new("event_random_program_loaded");
+    uvm_config_db#(uvm_event)::set(null, "*", "event_random_program_loaded", event_random_program_loaded);
+    event_monitor_start_sniff = new("event_monitor_start_sniff");
+    uvm_config_db#(uvm_event)::set(null, "*", "event_monitor_start_sniff", event_monitor_start_sniff);
+    event_program_finished_execution = new("event_program_finished_execution");
+    uvm_config_db#(uvm_event)::set(null, "*", "event_program_finished_execution", event_program_finished_execution);
 
+    /* DUV Reset handling */
+    // Immediately assert reset
+     globalRst_n <= 1'b0;
 
-    // Initialize CPU Model
+    /* Initialize CPU Model before Driver starts */
     global_handle = cpu_create();
     cpu_reset(global_handle);
+    // Pass CPU handle for current program to components
+    uvm_config_db#(chandle)::set(null, "", "global_handle", global_handle);
 
-    /* Execute one DUV CPU instruction and the corresponding C model */
-    for (int i = 0; i < program_size - 1; i++) begin
-      // Wait one CC to let current instruction execute
-      #(CLKPERIOD);
-      // Make the golden C model execute the next instruction
-      // in order to be in sync with the DUV CPU.
-      cpu_load_instr(global_handle, i, DLX_IR);
-      cpu_step(global_handle);
+    /* Multiple programs (Sequences) execution loop */
+    forever begin
+
+      `DEBUG("Dentro forever begin")
+
+      /* DUV is in Reset state here */
+
+      // Wait for Driver to load current program into IRAM Memory
+      event_random_program_loaded.wait_ptrigger();
+      event_random_program_loaded.reset();
+      `uvm_info("RED", "[TB TOP] Program loaded into IRAM", UVM_MEDIUM)
+
+      /* Run Golden C Model in sync with DUV by waiting a CC at each operation */
+
+      // De-assert reset to make DUV begin executing the program
+      #(CLKPERIOD) globalRst_n <= 1'b1;
+
+      // While the program is executing, signal Monitor to sniff transactions
+      event_monitor_start_sniff.trigger();
+
+      // Run program on Golden Model:
+      for (int i = 0; i < IRAM_DEPTH; i++) begin
+        // FIXME: Might be required to be after cpu_...
+        // Wait one CC for the current instruction to execute on the DUV and
+        // propagate its results to registers.
+        // Load and execute the current instruction on the Golden Model.
+        // if(i >= 3) begin
+          // DEBUG:
+        //`uvm_info("IRAM", $sformatf("Loading at %d = 0x%0h", i, dlx_toplevel.DLX_inst.bind_inst_IR.IR), UVM_LOW)
+        // cpu_load_instr(global_handle, i, dlx_toplevel.DLX_inst.bind_inst_IR.IR);
+        // DEBUG:
+        #(CLKPERIOD);
+        `uvm_info("BLUE", "Golden C Model pipeline status:", UVM_MEDIUM)
+        //cpu_get_iram_location_data(global_handle, i);
+        cpu_step(global_handle);
+        //end
+      end
+
+      /* Program finished executing here both on DUV and Golden Model */
+
+      // DEBUG:
+      `uvm_info("RED", "[TOP TESTBENCH]", UVM_MEDIUM)
+      print_dram(dlx_toplevel.DLX_inst.DRAM_I.DRAM_mem);
+      print_model_dram(global_handle);
+      print_model_iram(global_handle);
+
+      // Assert reset again before signaling to Driver to load the next program
+      globalRst_n <= 1'b0;
+
+      // Signal Test that program finished execution and the next one can be loaded
+      event_program_finished_execution.trigger();
+
+      // Reset all events before next program loading iteration
+      // #1; // wait to ensure Driver, Test and Monitor have started waiting
+      // event_random_program_loaded.reset();
+      // event_monitor_start_sniff.reset();
+      // event_program_finished_execution.reset();
+
     end
 
   end : PROC_ProgramExecution
 
 
-  /*********************************************
-    * DUV INTERFACES AND WRAPPER INSTANTIATION *
-    ********************************************/
-  /* Interfaces instantiation */
-  // NOTE: () parenthesis after iface name needed because these are modules!
-  // Input/Output DUV interface
+  /*****************************************
+    * INTERFACES AND WRAPPER INSTANTIATION *
+    ****************************************/
+
+  /*** DUV Interface and Wrapper instantiation ***/
+  // DUV Input/Output interface
   Iface_DLX #(
-      .IR_SIZE(IR_SIZE),
-      .PC_SIZE(PC_SIZE)
+    .PC_SIZE(PC_SIZE),
+    .IR_SIZE(IR_SIZE)
   ) dlx_dut_iface (
-      .Clk (globalClk),
-      .nRst(globalRst_n)
+    // Inputs
+    .Clk (globalClk),
+    .nRst(globalRst_n)
   );
-
-  // IRAM interface handle to be passed to Driver for accessing IRAM
-  Iface_Probe_IRAM dlx_iram_iface (
-      ._IRAM_mem       (DLX_IRAM),
-      ._FIRMWARE_LOADED(FIRMWARE_LOADED)
-  );
-
-  // DRAM interface handle to be passed to Driver for accessing DRAM
-  Iface_Probe_DRAM dlx_dram_iface (._DRAM_mem(DLX_DRAM));
-
 
   // DUV plug-and-play instantiation
   Module_DLX_Wrapper #(
@@ -188,6 +199,25 @@ module Module_topTestbench;
       .PC_SIZE(PC_SIZE)
   ) dlx_toplevel (  // WARN: PARSER COMMENT, DO NOT CHANGE/REMOVE
       .dlx_iface(dlx_dut_iface)
+  );
+
+
+  /*** Probe Interfaces instantiation and bind ***/
+
+  // Use a Probe interface to access internal IR DUV signal.
+  bind dlx_toplevel.DLX_inst Iface_Probe_IR bind_inst_IR (
+      .IR(IR)
+  );
+
+  // Use another Probe interface to access IRAM contents (to be filled with random program)
+  bind dlx_toplevel.DLX_inst.IRAM_I Iface_Probe_IRAM bind_inst_IRAM (
+      .IRAM_mem       (IRAM_mem),
+      .FIRMWARE_LOADED(FIRMWARE_LOADED)
+  );
+
+  // Use a third interface to access DRAM signals
+  bind dlx_toplevel.DLX_inst.DRAM_I Iface_Probe_DRAM bind_inst_DRAM (
+      .DRAM_mem(DRAM_mem)
   );
 
 
@@ -199,42 +229,39 @@ module Module_topTestbench;
 
     /* TERMINAL AND BASH INTERACTION */
     // Install custom report server used by UVM macros for cleaner messages
-    // static Class_SimpleReportServer dlx_simple_report_server = new();
-    // uvm_report_server::set_server(dlx_simple_report_server);
+    static Class_CustomReportServer dlx_custom_report_server = new();
+    uvm_report_server::set_server(dlx_custom_report_server);
 
-    /* Override number of Sequence Items to generate if specified from cmdline */
-    // Check if parameter was specified (numSeqItems overridden with user-specified value)
+    `uvm_info("RED", $sformatf("[%0t] DEBUG: PROC_GlobalSimulation started", $time), UVM_MEDIUM);
+
+    /* Override number of Test runs to generate if specified from cmdline */
     // coverage off b
-    if ($value$plusargs("NUM_SEQITEMS=%d", numSeqItems)) begin
-
-      // Check that a STORE instruction can be appended at the end of the
-      // program for each CPU register.
-      if (numSeqItems > IRAM_DEPTH - DLX_CPU_NUMREGS) begin
-        `uvm_fatal(
-            "TB TOP",
-            "Too many instructions specified! Resulting program would not fit into Instruction Memory!")
-      end else begin
-        `uvm_info("TB TOP", $sformatf("NUM_SEQITEMS set to %0d from cmdline", numSeqItems),
+    if ($value$plusargs("NUM_TESTS=%d", test_runs)) begin
+        `uvm_info("TB TOP", $sformatf("NUM_TESTS set to %0d from cmdline", test_runs),
                   UVM_MEDIUM)
-      end
-
     end
     // coverage on b
 
-    /* PASS UVM DB VARIABLES TO UVM COMPONENTS */
-    // Store value into config DB for passing it to Sequence component (store
-    // with scope "*")
-    uvm_config_db#(int)::set(null, "*", "numSeqItems", numSeqItems);
+    /* PASS UVM DB VARIABLES TO UVM COMPONENTS VIA UVM DB */
+    // Store number of test runs to pass it to Test Class
+    uvm_config_db#(int)::set(null, "*", "TEST_RUNS", test_runs);
 
-    // Pass Virtual DUV interface handle down to components through Config Object
+    // Pass Virtual DUV interface handle down to every component
     uvm_config_db#(virtual Iface_DLX #(
       .IR_SIZE(IR_SIZE), .PC_SIZE(PC_SIZE)
     ) )::set(
         null, "*", "dlx_dut_iface", dlx_dut_iface);
 
-    // Pass Virtual IRAM interface Handle to Test->Environment->Agent->Driver
-    uvm_config_db#(virtual Iface_Probe_IRAM)::set(null, "*", "dlx_iram_iface", dlx_iram_iface);
+    // Pass Virtual IR Probe interface Handle to Test->Environment->Agent->Monitor
+    uvm_config_db#(virtual Iface_Probe_IR)::set(null, "*", "dlx_ir_iface", dlx_toplevel.DLX_inst.bind_inst_IR);
 
+    // Pass Virtual IRAM Probe interface Handle to Test->Environment->Agent->Driver
+    uvm_config_db#(virtual Iface_Probe_IRAM)::set(null, "*", "dlx_iram_iface", dlx_toplevel.DLX_inst.IRAM_I.bind_inst_IRAM);
+
+    // Pass Virtual DRAM Probe interface Handle to Test->Environment->Scoreboard
+    uvm_config_db#(virtual Iface_Probe_DRAM)::set(null, "*", "dlx_dram_iface", dlx_toplevel.DLX_inst.DRAM_I.bind_inst_DRAM);
+
+    `uvm_info("GREEN", $sformatf("[%0t] DEBUG: All config_db::set() calls done", $time), UVM_MEDIUM)
 
 `ifdef FAULT_INJECTION_CAMPAIGN
 
@@ -304,7 +331,7 @@ module Module_topTestbench;
     /**************************************
       * STANDARD (FAULT-FREE) SIMULATION  *
       *************************************/
-
+    `uvm_info("GREEN", $sformatf("[%0t] DEBUG: About to call run_test(Class_DLX_Test)", $time), UVM_MEDIUM)
     // Running single-time fault-free simulation test...
     run_test("Class_DLX_Test");
 
