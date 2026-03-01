@@ -8,7 +8,7 @@
 import pkg_const::*;
 
 /**
- * POLICY CLASSES :
+ * POLICY CLASS :
   *  Base Policy Class allows to enforce a policy on a Sequence Item.
  */
 

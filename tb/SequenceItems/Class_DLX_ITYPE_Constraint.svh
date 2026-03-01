@@ -14,7 +14,7 @@ import pkg_const::*;
 `include "Class_DLX_Policy.svh"
 
 /**
- * CONSTRAINT CLASSES : Apply constraints on Sequence Items.
+ * I-TYPE CONSTRAINT CLASSES : Apply constraints on I-TYPE Instructions.
  */
 
 
@@ -183,74 +183,6 @@ class Constraint_ITYPE_MEM_Invalid extends Class_DLX_PolicyBase #(Class_DLX_Base
 endclass : Constraint_ITYPE_MEM_Invalid
 
 
-
-// /**************** I-TYPE BASE SEQUENCE ITEM ****************
-//  *      Generates an I-TYPE pseudo-random instruction.     *
-//  ***********************************************************/
-// class Class_DLX_BaseITYPE_Constraint extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
-
-//   constraint Constr_Base_ITYPE {
-//     instr_seqitem.random_instruction.itype.opcode inside {
-//     // --- DLX Basic Version ---
-//     ITYPE_OPCODE_ADDI,  // addi
-//     ITYPE_OPCODE_SUBI,  // subi
-//     ITYPE_OPCODE_ANDI,  // andi
-//     ITYPE_OPCODE_ORI,  // ori
-//     ITYPE_OPCODE_XORI,  // xori
-//     ITYPE_OPCODE_SLLI,  // slli
-//     ITYPE_OPCODE_NOP,  // nop
-//     ITYPE_OPCODE_SRLI,  // srli
-//     ITYPE_OPCODE_SNEI,  // snei
-//     ITYPE_OPCODE_SLEI,  // slei
-//     ITYPE_OPCODE_SGEI,  // sgei
-//     ITYPE_OPCODE_LW,  // lw
-//     ITYPE_OPCODE_SW,  // sw
-//     // --- DLX Pro Version ---
-//     ITYPE_OPCODE_ADDUI,  // addui
-//     ITYPE_OPCODE_SUBUI,  // subui
-//     ITYPE_OPCODE_SRAI,  // srai
-//     ITYPE_OPCODE_SEQI,  // seqi
-//     ITYPE_OPCODE_SLTI,  // slti
-//     ITYPE_OPCODE_SGTI,  // sgti
-//     ITYPE_OPCODE_SLTUI,  // sltui
-//     ITYPE_OPCODE_SGTUI,  // sgtui
-//     ITYPE_OPCODE_SLEUI,  // sleui
-//     ITYPE_OPCODE_SGEUI  // sgeui
-//     };
-//   }
-
-// endclass : Class_DLX_BaseITYPE_Constraint
-
-
-// /****************** I-TYPE LEGAL-FIELDS SEQUENCE ITEM ************************
-//  *   Generates an I-TYPE pseudo-random instruction with legal fields.        *
-//  *****************************************************************************/
-// class Class_DLX_LegalITYPE_Constraint extends Class_DLX_BaseITYPE_Constraint;
-
-//   // NOTE: Constrain using only R1-R4 registers so that test program mimicks
-//   // typical WAR, WAW, RAW hazards.
-//   constraint Constr_Legal_ITYPE {
-//     // Register fields constraints
-//     instr_seqitem.random_instruction.itype.rs1 inside {[0 : NUMREGS_RESTRICTED]};
-//     instr_seqitem.random_instruction.itype.rd inside {[0 : NUMREGS_RESTRICTED]};
-
-//   }
-
-// endclass : Class_DLX_LegalITYPE_Constraint
-
-
-// /****************** I-TYPE RANDOM-FIELDS SEQUENCE ITEM ***********************
-//  *   Generates an I-TYPE pseudo-random instruction with randomized fields.   *
-//  *****************************************************************************/
-// class Class_DLX_RandomITYPE_Constraint extends Class_DLX_BaseITYPE_Constraint;
-
-//   constraint Constr_Random_ITYPE {
-//     instr_seqitem.random_instruction.itype.rs1 inside {[0 : DLX_RF_NUMREGS - 1]};
-//     instr_seqitem.random_instruction.itype.rd inside {[0 : DLX_RF_NUMREGS - 1]};
-//     instr_seqitem.random_instruction.itype.imm inside { [-2**(ITYPE_IMM_FIELD_SIZE-1) : (2**(ITYPE_IMM_FIELD_SIZE-1)) -1 ] };
-//   }
-
-// endclass : Class_DLX_RandomITYPE_Constraint
 
 `endif  // CLASS_DLX_ITYPE_CONSTRAINT_SVH
 

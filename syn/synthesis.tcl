@@ -25,7 +25,6 @@ analyze -library WORK -format vhdl ../src/a-DLX-lockstep.vhd
 
 # Elaborate architecture
 elaborate DLX_lockstep -architecture dlx_rtl -library work
-# TODO: Do for Lockstep!
 
 # Synthesis
 compile -map_effort high

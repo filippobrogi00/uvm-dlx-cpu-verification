@@ -13,7 +13,9 @@ import pkg_const::*;
 // Include Policy Classes
 `include "Class_DLX_Policy.svh"
 
-
+/**
+ * J-TYPE CONSTRAINT CLASSES : Apply constraints on J-TYPE Instructions.
+ */
 
 /************* OPCODE CONSTRAINTS *************/
 
@@ -72,51 +74,6 @@ endclass : Constraint_JTYPE_IMM_One
 class Constraint_JTYPE_IMM_MinusOne extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
   constraint Constr_IMM_MinusOne {instr_seqitem.random_instruction.jtype.imm inside {-1};}
 endclass : Constraint_JTYPE_IMM_MinusOne
-
-
-
-
-
-
-// /**************** J-TYPE BASE SEQUENCE ITEM ****************
-//  *      Generates a J-TYPE pseudo-random instruction.      *
-//  ***********************************************************/
-// class Class_DLX_BaseJTYPE_Constraint extends Class_DLX_PolicyBase #(Class_DLX_BaseSeqItem);
-
-//   constraint Constr_Base_JTYPE {
-//     instr_seqitem.random_instruction.jtype.opcode inside {JTYPE_OPCODE_J,  // j
-//     JTYPE_OPCODE_JAL,  // jal
-//     JTYPE_OPCODE_BEQZ,  // beqz
-//     JTYPE_OPCODE_BNEZ  // bnez
-//     };
-//   }
-
-// endclass : Class_DLX_BaseJTYPE_Constraint
-
-
-// /****************** J-TYPE LEGAL-FIELDS SEQUENCE ITEM ************************
-//  *   Generates a  J-TYPE pseudo-random instruction with legal fields.        *
-//  *****************************************************************************/
-// class Class_DLX_LegalJTYPE_Constraint extends Class_DLX_BaseJTYPE_Constraint;
-
-//   // Generate jumps with legal target addresses (IRAM locations).
-//   constraint Constr_Legal_JTYPE {
-//     instr_seqitem.random_instruction.jtype.imm inside {[0 : (2 ** JTYPE_IMM_FIELD_SIZE) - 1]};
-//   }
-
-// endclass : Class_DLX_LegalJTYPE_Constraint
-
-// /****************** J-TYPE RANDOM-FIELDS SEQUENCE ITEM ***********************
-//  *   Generates a J-TYPE pseudo-random instruction with randomized fields.    *
-//  *****************************************************************************/
-// class Class_DLX_RandomJTYPE_Constraint extends Class_DLX_BaseJTYPE_Constraint;
-
-//   // Generate jumps with only legal target addresses (IRAM locations).
-//   constraint Constr_Random_JTYPE {
-//     instr_seqitem.random_instruction.jtype.imm inside {[0 : IRAM_DEPTH - 1]};
-//   }
-
-// endclass : Class_DLX_RandomJTYPE_Constraint
 
 
 `endif  // CLASS_DLX_JTYPE_CONSTRAINT_SVH

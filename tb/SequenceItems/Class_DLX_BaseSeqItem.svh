@@ -65,37 +65,4 @@ class Class_DLX_BaseSeqItem extends uvm_sequence_item;
 
 endclass : Class_DLX_BaseSeqItem
 
-
-
-
-
-/******************* FULL RANDOM SEQUENCE ITEM *********************************
- *  Generates a fully-randomized (possibly invalid) instruction Sequence Item  *
- *******************************************************************************/
-// class Class_DLX_Random_SeqItem extends Class_DLX_BaseSeqItem;
-
-//   // Register to factory (does not extend uvm_component -> use uvm_component_utils)
-//   // coverage off bcs
-//   `uvm_component_utils(Class_DLX_Random_SeqItem)
-//   // coverage on bcs
-
-//   /* CLASS MEMBERS */
-//   Class_DLX_Random_SeqItem dlx_random_seqitem;
-
-//   // Constructor
-//   function new(string name = "Class_DLX_Random_SeqItem");
-//     super.new(name);
-//   endfunction  //new()
-
-//   /**
-//    * BODY : Fully randomize every Sequence Item field, including OPCODE.
-//    **/
-//   virtual task body();
-//     dlx_random_seqitem = Class_DLX_Random_SeqItem::type_id::create("dlx_random_seqitem");
-//     assert (dlx_random_seqitem.randomize());
-//   endtask : body
-
-
-// endclass : Class_DLX_Random_SeqItem
-
 `endif  // CLASS_DLX_BASESEQITEM_SVH

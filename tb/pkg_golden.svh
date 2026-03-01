@@ -11,88 +11,6 @@ package pkg_goldenmodel;
   /***************************
    * GOLDEN MODEL DATA TYPES *
    ***************************/
-  // typedef struct  {
-  //   int unsigned instr;
-  //   int unsigned nextPC;
-  //   byte [64] instr_str;
-  // } pipeFetch_t;
-
-  // typedef enum {
-  //   nop,
-  //   jump,
-  //   jump_link,
-  //   eqz,
-  //   neqz
-  // } jump_t;
-
-  // typedef struct packed {
-  //   int unsigned  rs1_val;
-  //   int unsigned  rs2_val;
-  //   byte unsigned rd;
-  //   int unsigned  imm;
-
-  //   shortint unsigned ALU_opcode;
-  //   jump_t            jmp_eqz_neqz;
-  //   bit               writeRF;
-  //   bit               useImm;
-  //   bit               writeMem;
-  //   bit               readMem;
-
-  //   // Propagate old signals
-  //   int unsigned nextPC;
-
-  //   // Extra
-  //   char [64] instr_str;
-  // } pipeDecode_t;
-
-  // typedef struct {
-  //   // New signals to feed the next steps
-  //   int unsigned ALU_out;  // It can be:
-  //                          //  the address for MEM
-  //                          //  the new PC
-  //                          //  output of a computation
-  //   bit jump;  // If true PC = computedPC
-
-  //   // Controls
-  //   bit writeRF;
-  //   bit writeMem;
-  //   bit readMem;
-
-  //   // Propagate old signals
-  //   int unsigned nextPC;
-  //   int unsigned rs2_val;  // To be used as DRAM_data
-  //   byte rd;
-
-  //   // Extra
-  //   char [64] instr_str;
-  // } pipeEx_t;
-
-  // typedef struct {
-  //   // New signals to feed the next steps
-  //   int unsigned DRAM_out;
-
-  //   // Controls
-  //   bit  writeRF;
-  //   bit  readMem;
-  //   bit  jump;     // If true PC = computedPC
-
-  //   // Propagate old signals
-  //   int unsigned ALU_out;
-  //   int unsigned nextPC;
-  //   byte rd;
-
-  //   // Extra
-  //   char [64] instr_str;
-
-  // } pipeMem_t;
-
-
-  // import "DPI-C" context function pipeFetch_t* instruction_fetch(chandle handle);
-  // import "DPI-C" context function pipeDecode_t* instruction_decode(chandle handle, pipeFetch_t* pipeFetch);
-  // import "DPI-C" context function pipeEx_t* instruction_exe(chandle handle, pipeDecode_t* pipeDecode);
-  // import "DPI-C" context function pipeMem_t* instruction_mem(chandle handle, pipeEx_t *pipeEx);
-  // import "DPI-C" context function void instruction_WB(chandle handle, pipeMem_t *pipeMem);
-
 
   typedef struct {
     int unsigned pc;
@@ -148,7 +66,7 @@ package pkg_goldenmodel;
     int     addr
   );
 
-  // NOTE: WARN: Must be kept in sync manually!
+  // WARN: Must be kept in sync manually!
   localparam int unsigned MODEL_DRAM_DEPTH = 48;
   localparam int unsigned MODEL_IRAM_DEPTH = 1024;
 
@@ -158,14 +76,6 @@ package pkg_goldenmodel;
     int     addr
   );
 
-
-  /********************
-   * GLOBAL VARIABLES *
-   ********************/
-  // Handle used to access C model CPU structures.
-  // cpu_t cpu_model;
-  chandle global_handle;
-  // global_handle = cpu_t'{}
 
 endpackage
 

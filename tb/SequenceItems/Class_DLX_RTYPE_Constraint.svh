@@ -13,7 +13,9 @@ import pkg_const::*;
 // Include Policy Classes
 `include "Class_DLX_Policy.svh"
 
-
+/**
+ * R-TYPE CONSTRAINT CLASSES : Apply constraints on R-TYPE Instructions.
+ */
 
 /************* OPCODE AND FUNC CONSTRAINTS *************/
 
@@ -214,45 +216,5 @@ class Constraint_RTYPE_RD_RestrictedRange extends Class_DLX_PolicyBase #(Class_D
 endclass : Constraint_RTYPE_RD_RestrictedRange
 
 
-
-
-
-
-
-
-
-
-
-// /****************** R-TYPE RANDOM-FIELDS SEQUENCE ITEM ***********************
-//  *   Generates an R-TYPE pseudo-random instruction with randomized fields.   *
-//  *****************************************************************************/
-// class Class_DLX_RandomRTYPE_Constraint extends Class_DLX_BaseRTYPE_Constraint;
-
-//   constraint Constr_Random_RTYPE {
-//     // Register fields constraints
-//     instr_seqitem.random_instruction.rtype.rs1 inside {[0 : DLX_RF_NUMREGS - 1]};
-//     instr_seqitem.random_instruction.rtype.rs2 inside {[0 : DLX_RF_NUMREGS - 1]};
-//     instr_seqitem.random_instruction.rtype.rd inside {[0 : DLX_RF_NUMREGS - 1]};
-//   }
-
-// endclass : Class_DLX_RandomRTYPE_Constraint
-
-
-
-// /****************** R-TYPE LEGAL-FIELDS SEQUENCE ITEM ************************
-//  *   Generates an R-TYPE pseudo-random instruction with legal fields.        *
-//  *****************************************************************************/
-// class Class_DLX_LegalRTYPE_Constraint extends Class_DLX_BaseRTYPE_Constraint;
-
-//   // NOTE: Constrain using only R1-R4 registers so that test program mimicks
-//   // typical WAR, WAW, RAW hazards.
-//   constraint Constr_Legal_RTYPE {
-//     // Register fields constraints
-//     instr_seqitem.random_instruction.rtype.rs1 inside {[0 : NUMREGS_RESTRICTED]};
-//     instr_seqitem.random_instruction.rtype.rs2 inside {[0 : NUMREGS_RESTRICTED]};
-//     instr_seqitem.random_instruction.rtype.rd inside {[0 : NUMREGS_RESTRICTED]};
-//   }
-
-// endclass : Class_DLX_LegalRTYPE_Constraint
 
 `endif  // CLASS_DLX_RTYPE_CONSTRAINT_SVH

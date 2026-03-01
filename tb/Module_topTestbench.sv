@@ -2,10 +2,14 @@
 
 `timescale 1ns / 1ns
 
-/*
-* TOP LEVEL TESTBENCH: All components get instantiated inside this top-level
-* module
-* */
+/**
+ * TOP LEVEL TESTBENCH:
+ * All components get instantiated inside this top-level module.
+ * Instantiates DUV interfaces and Probe interfaces.
+ * Instantiates the DUV itself through its Wrapper.
+ * Handles synchronization betwen the various components.
+ * Handles fault simulation "inputs" and "outputs".
+ * */
 
 // Import C functions to communicate with Bash run.sh script
 import "DPI-C" function string getenv(input string name);
@@ -22,8 +26,6 @@ import pkg_const::*;
 `include "pkg_golden.svh"
 import pkg_goldenmodel::*;
 
-// Number of sequence items to generate (default value, can be overridden via
-// cmdline).
 // NOTE: Here test_runs is the number of times the Test Class run_phase() will execute its function.
 int test_runs = 10;
 
@@ -35,7 +37,6 @@ int test_runs = 10;
 `include "Sequences/Class_DLX_RandomProgram_Sequence.svh"
 `include "Sequences/Class_DLX_Initialization_Sequence.svh"
 `include "Sequences/Class_DLX_FinalStore_Sequence.svh"
-// `include "Class_DLX_Backdoor.svh"
 /* Include other testbench headers */
 `include "Class_DLX_Driver.svh"
 `include "Class_DLX_Monitor.svh"

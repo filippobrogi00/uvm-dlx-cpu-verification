@@ -9,8 +9,10 @@
 
 /*
 * TEST:
-  * Wrapper for many environments (useful for different protocols)
-  * Starts coverage tracking before initiating a test on a transaction
+  * Wrapper for many environments (only one actually used for simplicity).
+  * Starts coverage tracking before initiating a series of tests.
+  * Constraint Clases are created and applied to Sequences, which are then
+  * sequentially started on the Sequencer.
 * */
 
 class Class_DLX_Test extends uvm_test;
@@ -362,16 +364,16 @@ class Class_DLX_Test extends uvm_test;
                          rtype_valid_seq,
                          jtype_valid_seq
                          // Invalid Sequences
-                        //  itype_invalid_seq,
-                        //  rtype_invalid_seq,
-                        //  jtype_invalid_seq,
+                         //  itype_invalid_seq,
+                         //  rtype_invalid_seq,
+                         //  jtype_invalid_seq,
                          // Mixed Sequences
-                        //  mixed_valid_seq,
-                        //  mixed_invalid_seq,
+                         //  mixed_valid_seq,
+                         //  mixed_invalid_seq,
                          // Miscellaneous Sequences
-                        //  misc_itype_seq,
-                        //  misc_irtype_seq,
-                        //  misc_irjtype_seq
+                         //  misc_itype_seq,
+                         //  misc_irtype_seq,
+                         //  misc_irjtype_seq
                          });
 
       // Run all random programs sequentially
