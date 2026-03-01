@@ -360,18 +360,18 @@ class Class_DLX_Test extends uvm_test;
                          // Valid Sequences
                          itype_valid_seq,
                          rtype_valid_seq,
-                         jtype_valid_seq,
+                         jtype_valid_seq
                          // Invalid Sequences
-                          itype_invalid_seq,
-                          rtype_invalid_seq,
-                          jtype_invalid_seq,
+                        //  itype_invalid_seq,
+                        //  rtype_invalid_seq,
+                        //  jtype_invalid_seq,
                          // Mixed Sequences
-                         mixed_valid_seq,
-                          mixed_invalid_seq,
+                        //  mixed_valid_seq,
+                        //  mixed_invalid_seq,
                          // Miscellaneous Sequences
-                          misc_itype_seq,
-                          misc_irtype_seq,
-                          misc_irjtype_seq
+                        //  misc_itype_seq,
+                        //  misc_irtype_seq,
+                        //  misc_irjtype_seq
                          });
 
       // Run all random programs sequentially

@@ -10,12 +10,12 @@ import pkg_const::*;
 // Include Policy class
 `include "Class_DLX_Policy.svh"
 
-// TODO: reword
 /***************************** BASE SEQUENCE ITEM ***********************************
  * Base (Abstract) Sequence Item class without any constraints.                     *
- * Each derived class constraints the Sequence Item in a specialized way.           *
  * NOTE: Each Sequence Item class generates a randomized CPU instruction, which     *
- * gets composed into a pseudo-random test program in a Sequence class.             *
+ * gets composed into a pseudo-random test program in a Sequence class by applying  *
+ * constraints specified by instantiating Constraint Classes and adding them to     *
+ * the Policy List of the current Sequence Item.                                    *
  ************************************************************************************/
 
 
@@ -31,7 +31,7 @@ class Class_DLX_BaseSeqItem extends uvm_sequence_item;
   // IR used to randomize instruction fields
   randc instr_t random_instruction;
 `ifdef FAULT_INJECTION_CAMPAIGN
-	logic mismatchFlag;
+  logic mismatchFlag;
 `endif
 
   // Policy List

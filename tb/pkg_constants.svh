@@ -17,10 +17,6 @@ package pkg_const;
   // NOTE: Must be imported inside package, otherwise "scope error" arises.
   import "DPI-C" function string getenv(input string name);
 
-  // Debug helper macro
-  `define DEBUG(msg) `uvm_info("RED", $sformatf("[%0t] DEBUG: %s", $time, msg), UVM_MEDIUM)
-
-
   /************************
   ******* CONSTANTS *******
   *************************/
@@ -238,7 +234,7 @@ package pkg_const;
    *****************************/
   /*** IRAM ***/
   // WARN: Needs to be kept in sync with Golden Model and DUT!
-  localparam int IRAM_DEPTH = 10240;  // Number of IRAM words (locations)
+  localparam int IRAM_DEPTH = 128;  // Number of IRAM words (locations)
   localparam int IRAM_WORD_SIZE = 32;  // Bits of a IRAM word
   // (Word Size x Depth) IRAM Memory matrix type.
   // NOTE: Since this must mimick VHDL IRAM Type, rows and columns are inverted.
@@ -365,7 +361,7 @@ package pkg_const;
     end
   endfunction
 
-  /*** -- DEBUGGING FUNCTIONS -- ***/
+  /*** -- UTILITY PRINT FUNCTIONS -- ***/
 
   // @brief:  Given an I/J-TYPE instruction, returns the corresponding mnemonic
   //          OPCODE field string to be used when writing a program.

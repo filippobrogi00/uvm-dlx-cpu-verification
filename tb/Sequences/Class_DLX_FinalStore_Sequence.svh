@@ -51,12 +51,6 @@ class Class_DLX_FinalStore_Sequence extends uvm_sequence #(Class_DLX_BaseSeqItem
   virtual task body();
     Class_DLX_BaseSeqItem store_instr;
 
-    // DEBUG:
-    // `uvm_info("BLUE",
-    //           $sformatf(
-    //               "[ORI SEQ] Generating %0d ORI instructions to initialize registers r1–r%0d",
-    //               DLX_RF_NUMREGS - 1, DLX_RF_NUMREGS - 1), UVM_MEDIUM)
-
     // Generate STORE instrucrtions for registers R0-R31
     for (int i = 0; i < DLX_RF_NUMREGS; i++) begin
 
@@ -70,11 +64,6 @@ class Class_DLX_FinalStore_Sequence extends uvm_sequence #(Class_DLX_BaseSeqItem
       store_instr.random_instruction.itype.rd     = 0;  // base displacement always 0 (R0)
       store_instr.random_instruction.itype.rs1    = i;  // source register Ri contents
       store_instr.random_instruction.itype.imm    = i;  // current DRAM address i
-
-      // DEBUG:
-      // `uvm_info("BLUE", $sformatf(
-      //           "[ORI SEQ] ori r%0d, r0, #0x%04h  →  RF[%0d] = 0x%04h", rd, rand_imm, rd, rand_imm
-      //           ), UVM_HIGH)
 
       // Signal sequeencer to send next item
       finish_item(store_instr);

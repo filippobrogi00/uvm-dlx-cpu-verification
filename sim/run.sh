@@ -110,6 +110,7 @@ fi
 if [[ $faultsim_enabled -eq 1 ]]; then
   export CLASSIFIED_FAULTS_FILE="$SIM_DIR/classified_faults.txt"
 	[[ -f "$CLASSIFIED_FAULTS_FILE" ]] && rm $CLASSIFIED_FAULTS_FILE
+  touch "$CLASSIFIED_FAULTS_FILE"
 fi
 
 # Path to fault list file passed to UVM testbench as ENVVAR_FAULT_LIST_FILE environment variable
@@ -384,16 +385,19 @@ compile_files $SRC_DIR VHDL SOURCE
 compile_files $SRC_DIR VERILOG SOURCE
 
 # Check for RTL or post-synthesis simulation
-if [[ postsyn_sim_enabled -eq 1 || faultsim_enabled -eq 1 ]]; then
-  # ---- POST-SYNTHESIS SIMULATION ----
+# NOTE: Names are not meaningful in synthesized netlists, so
+#       for ensuring a correct fault injection and detection, keep commented.
+#       When a real test is needed, uncomment.
+# if [[ postsyn_sim_enabled -eq 1 || faultsim_enabled -eq 1 ]]; then
+#   # ---- POST-SYNTHESIS SIMULATION ----
 
-   GATE_LIBRARY="/eda/dk/nangate45/verilog/NangateOpenCellLibrary.v"
-  # Compile gate library
-  compile_files "$(dirname $GATE_LIBRARY)" VERILOG GATE_LIBRARY
-  # Compile post-synthesis netlist
-  compile_files $SYN_DIR VERILOG POSTSYNTH_SOURCE
+#    GATE_LIBRARY="/eda/dk/nangate45/verilog/NangateOpenCellLibrary.v"
+#   # Compile gate library
+#   compile_files "$(dirname $GATE_LIBRARY)" VERILOG GATE_LIBRARY
+#   # Compile post-synthesis netlist
+#   compile_files $SYN_DIR VERILOG POSTSYNTH_SOURCE
 
-fi
+# fi
 
 ###############################################
 #### COMPILE SYSTEMVERILOG TESTBENCH FILES ####

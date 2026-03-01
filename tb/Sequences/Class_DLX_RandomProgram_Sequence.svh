@@ -49,7 +49,6 @@ class Class_DLX_RandomProgram_Sequence extends uvm_sequence #(Class_DLX_BaseSeqI
                Class_DLX_PolicyBase#(Class_DLX_BaseSeqItem) _jtype_constraints_list[$] = {});
 
     super.new(name);
-    `uvm_info("GREEN", "[SEQUENCE] DEBUG: new() called", UVM_MEDIUM)
 
     // Set Constraint lists as those specified by the user
     this.itype_constraints_list = _itype_constraints_list;

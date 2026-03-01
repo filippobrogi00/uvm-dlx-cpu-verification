@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-uint8_t g_iteration = 0; 	
+uint8_t g_iteration = 0;
 
 // Create CPU instance
 void* cpu_create() {
@@ -53,7 +53,7 @@ pipeFetch_t *instruction_fetch(void *handle) {
 		return NULL;
 	}
 	pipeFetch->instr = cpu->IRAM[cpu->pc];
-	// In this implementation is ok to add 1 and not 4 since 
+	// In this implementation is ok to add 1 and not 4 since
 	// we're grouping the PC as group of 4 bytes
 #ifdef DEBUG
 	printf("[FETCH] Instr: %#010x\n", pipeFetch->instr);
@@ -61,7 +61,7 @@ pipeFetch_t *instruction_fetch(void *handle) {
 	strcpy(pipeFetch->instr_str, identify_instruction(pipeFetch->instr));
 	pipeFetch->nextPC = (cpu->pc+1)*4;
 	printf("[FETCH] %s\n", pipeFetch->instr_str);
-	return pipeFetch;	
+	return pipeFetch;
 }
 
 // Decode instruction
@@ -118,10 +118,10 @@ pipeDecode_t* instruction_decode(void *handle, pipeFetch_t *pipeFetch) {
 		// Do nothing
 		printf("[DECODE] NOP\n");
 		return pipeDecode;
-	} else if (opcode == 0x00) {	
+	} else if (opcode == 0x00) {
 		// R-Type
 		// | opcode (6) | rs1 (5) | rs2 (5) | rd (5) | func (11) |
-		
+
 		rs1  = (instr >> (32-11)) & 0x1F;
 		rs2  = (instr >> (32-16)) & 0x1F;
 		rd   = (instr >> (32-21)) & 0x1F;
@@ -132,7 +132,7 @@ pipeDecode_t* instruction_decode(void *handle, pipeFetch_t *pipeFetch) {
 			rs1_val = 0;
 		else
 			rs1_val = cpu->regs[rs1];
-		
+
 		if(rs2 == 0)
 			rs2_val = 0;
 		else
@@ -145,18 +145,18 @@ pipeDecode_t* instruction_decode(void *handle, pipeFetch_t *pipeFetch) {
 		writeRF = true;
 
 		// Get controls signal to use to the next steps
-		
+
 		// To make it simple, the ALU_opcode is the same as func
 		ALU_opcode = func;
 
-	} else if (opcode == OPCODE_J || opcode == OPCODE_JAL || opcode == OPCODE_BEQZ || opcode == OPCODE_BNEZ || opcode == OPCODE_JR || opcode == OPCODE_JALR) {	
+	} else if (opcode == OPCODE_J || opcode == OPCODE_JAL || opcode == OPCODE_BEQZ || opcode == OPCODE_BNEZ || opcode == OPCODE_JR || opcode == OPCODE_JALR) {
 		// J-Type
 		// | opcode (6) | immediate (26) |
 		// Branch
 		// | opcode (6) | rs1 (5) | xxxx (5) | immediate (16) | [Itype]
 		if(opcode == OPCODE_J || opcode == OPCODE_JAL || opcode == OPCODE_JR || opcode == OPCODE_JALR)	{
 			imm = instr & 0x03FFFFFF;
-			// Sign extension 
+			// Sign extension
 			if(imm >> 25)
 				imm |= 0xFC000000;
 			if(opcode == OPCODE_JR || opcode == OPCODE_JALR) {
@@ -166,7 +166,7 @@ pipeDecode_t* instruction_decode(void *handle, pipeFetch_t *pipeFetch) {
 			}
 		} else {
 			imm = instr & 0xFFFF;
-			
+
 			// Sign extension
 			if(imm >> 15)
 				imm |= 0xFFFF0000;
@@ -177,7 +177,7 @@ pipeDecode_t* instruction_decode(void *handle, pipeFetch_t *pipeFetch) {
 
 		useImm = true;
 		ALU_opcode = FUNC_ADDU;
-		
+
 		// Get controls signal to use to the next steps
 		switch (opcode) {
 			case OPCODE_JR:
@@ -208,21 +208,21 @@ pipeDecode_t* instruction_decode(void *handle, pipeFetch_t *pipeFetch) {
 				return NULL;
 				break;
 		}
-	} else { 
+	} else {
 		// I-Type
 		// | opcode (6) | rs1 (5) | rd (5) | immediate (16) |
-		
+
 		rs1 = (instr >> (32-11)) & 0x1F;
 		rd  = (instr >> (32-16)) & 0x1F;
 		imm = instr & 0xFFFF;
-		
+
 		// Sign extension
 		if(imm >> 15)
 			imm |= 0xFFFF0000;
-		
+
 		// Acces RF to read the registers
 		rs1_val = cpu->regs[rs1];
-		
+
 #ifdef DEBUG
 		printf("[DECODE]: ITYPE | rs1: R%-2d [%d] | r: R%-2d | imm: %#010x\n", rs1, rs1_val, rd, imm);
 #endif
@@ -296,18 +296,18 @@ pipeDecode_t* instruction_decode(void *handle, pipeFetch_t *pipeFetch) {
 				readMem = true;
 				break;
 			case OPCODE_SW:
-				// The only I-Type instruction that doesn't 
+				// The only I-Type instruction that doesn't
 				// need to save into the registers
 				writeRF  = false;
 				writeMem = true;
-				rs2_val = cpu->regs[rd];		// In case of a store, mem[rs1_val + offset] = rs2_val (R[rd]) 
+				rs2_val = cpu->regs[rd];		// In case of a store, mem[rs1_val + offset] = rs2_val (R[rd])
 				break;
 			default:
 				// Should never goes here
 				fprintf(stderr, "[Decode] I-Type - shouldn't be here\n");
 				memory_destroy(pipeFetch);	// Free used mem
 				return NULL;
-		}	
+		}
 	}
 
 
@@ -325,12 +325,12 @@ pipeDecode_t* instruction_decode(void *handle, pipeFetch_t *pipeFetch) {
 	pipeDecode->writeMem		= writeMem;
 	pipeDecode->readMem			= readMem;
 	pipeDecode->useRegisterToJump = useRegisterToJump;
-	
+
 	strcpy(pipeDecode->instr_str, pipeFetch->instr_str);
 	printf("[DECODE] %s\n", pipeDecode->instr_str);
 	// Previous pipe is now useless
 	memory_destroy(pipeFetch);
-	
+
 
 	return pipeDecode;
 }
@@ -368,16 +368,16 @@ pipeEx_t* instruction_exe(void *handle, pipeDecode_t *pipeDecode) {
 	memset(pipeEx, 0, sizeof(pipeEx_t));
 
 
-	if(pipeDecode->jmp_eqz_neqz != nop){		// TODO: check mux_a_sel what it is
+	if(pipeDecode->jmp_eqz_neqz != nop){
 #ifdef RELATIVE_JUMP
 		operandA = pipeDecode->nextPC;		// We're using pc as multiply of 4 inside the datapath
-#else		
+#else
 		operandA = 0;
 #endif
 #ifdef DEBUG
 #ifdef RELATIVE_JUMP
 		printf("[EXE] Using next PC as operand A: 0x%08x\n", operandA);
-#else		
+#else
 		printf("[EXE] Jumping, 0x0 as operand A\n");
 #endif
 #endif
@@ -530,7 +530,7 @@ pipeEx_t* instruction_exe(void *handle, pipeDecode_t *pipeDecode) {
 			fprintf(stderr, "[EXE] shouldn't be here | ALU_opcode = %x\n", ALU_opcode);
 			memory_destroy(pipeDecode);	// Free used mem
 			return NULL;
-	}		
+	}
 
 	switch (pipeDecode->jmp_eqz_neqz) {
 		case jump:
@@ -569,7 +569,7 @@ pipeEx_t* instruction_exe(void *handle, pipeDecode_t *pipeDecode) {
 	else if(pipeEx->jump)
 		cpu->pc = pipeEx->ALU_out/4;
 	else
-		cpu->pc++; 
+		cpu->pc++;
 #endif
 
 	// Propagate old signals
@@ -583,7 +583,7 @@ pipeEx_t* instruction_exe(void *handle, pipeDecode_t *pipeDecode) {
 	pipeEx->writeMem = pipeDecode->writeMem;
 	pipeEx->readMem = pipeDecode->readMem;
 	pipeEx->useRegisterToJump = pipeDecode->useRegisterToJump;
-	
+
 	strcpy(pipeEx->instr_str, pipeDecode->instr_str);
 	if(strlen(pipeEx->instr_str) == 0)
 		printf("[EXE] NOP\n");
@@ -592,7 +592,7 @@ pipeEx_t* instruction_exe(void *handle, pipeDecode_t *pipeDecode) {
 
 	// Previous pipe is now useless
 	memory_destroy(pipeDecode);
-	
+
 	return pipeEx;
 }
 
@@ -622,7 +622,7 @@ pipeMem_t* instruction_mem(void *handle, pipeEx_t *pipeEx){
 
 	uint8_t DRAM_addr = pipeEx->ALU_out;
 	uint8_t DRAM_data = pipeEx->rs2_val;
-	
+
 	if(pipeEx->readMem) {
 		DRAM_out = cpu->DRAM[DRAM_addr];
 #ifdef DEBUG
@@ -636,8 +636,6 @@ pipeMem_t* instruction_mem(void *handle, pipeEx_t *pipeEx){
 	}
 	pipeMem->DRAM_out = DRAM_out;
 
-
-	// TODO: check when the PC gets updated after the branch resolution
 	if(pipeEx->jump){
 		//  If jump == true then ALU_out will hold the new PC
 		pipeMem->nextPC = pipeEx->ALU_out/4;
@@ -669,7 +667,7 @@ pipeMem_t* instruction_mem(void *handle, pipeEx_t *pipeEx){
 		printf("[MEM] NOP\n");
 	else
 		printf("[MEM] %s\n", pipeMem->instr_str);
-	
+
 	// Previous pipe is now useless
 	memory_destroy(pipeEx);
 
@@ -679,7 +677,7 @@ pipeMem_t* instruction_mem(void *handle, pipeEx_t *pipeEx){
 	else if(pipeMem->jump)
 		cpu->pc = pipeMem->ALU_out/4;
 	else
-		cpu->pc++; 
+		cpu->pc++;
 #endif
 	return pipeMem;
 }
@@ -703,7 +701,7 @@ void instruction_WB(void *handle, pipeMem_t *pipeMem){
 	else if(pipeMem->jump)
 		cpu->pc = pipeMem->ALU_out/4;
 	else
-		cpu->pc++; 
+		cpu->pc++;
 #endif
 	if (pipeMem->writeRF) {
 		if(pipeMem->jump) {
@@ -725,7 +723,7 @@ void instruction_WB(void *handle, pipeMem_t *pipeMem){
 			printf("[WB] Storing ALU_out\n");
 #endif
 		}
-		cpu->regs[pipeMem->rd] = val_to_store;	
+		cpu->regs[pipeMem->rd] = val_to_store;
 #ifdef DEBUG
 		printf("[WB] Storing to R%-2d\n", pipeMem->rd);
 #endif
@@ -771,12 +769,12 @@ void cpu_step(void* handle) {
 	else
 		cpu->pc++; // During normal operation is WB that will update the PC
 #endif
-	
+
 	if(g_iteration > 0)
 		pipeDecode= instruction_decode(handle, pipeFetch);
-	
+
 	pipeFetch	= instruction_fetch(handle);
-	
+
 	if(g_iteration < 4)
 		g_iteration++;
 
@@ -851,7 +849,7 @@ char *identify_instruction(uint32_t instr){
 			strcpy(instr_str, "");
 			break;
 	}
-	
+
 	len = strlen(instr_str);
 
 	if (opcode == OPCODE_RTYPE) {
@@ -888,11 +886,11 @@ char *identify_instruction(uint32_t instr){
 
 		//snprintf(instr_str+len, 64-len, " | rs1=%u | rs2=%u | rd=%u | func=%s",rs1, rs2, rd, func_str);
 		snprintf(instr_str+len, 64-len, "%s  R%u, R%u, R%-2u ",func_str, rd, rs1, rs2);
-	} else if(opcode == OPCODE_J || opcode == OPCODE_JAL || opcode == OPCODE_BEQZ || opcode == OPCODE_BNEZ) { 
+	} else if(opcode == OPCODE_J || opcode == OPCODE_JAL || opcode == OPCODE_BEQZ || opcode == OPCODE_BNEZ) {
 		// JTYPE
 		imm = instr & 0x03FFFFFF;
-		
-		// Sign extension 
+
+		// Sign extension
 		if(imm >> 25)
 			imm |= 0xFC000000;
 
@@ -902,7 +900,7 @@ char *identify_instruction(uint32_t instr){
 		// ITYPE
 		rs1  = (instr >> (32-11)) & 0x1F;
 		rd   = (instr >> (32-16)) & 0x1F;
-		imm  = (instr & 0xFFFF); 
+		imm  = (instr & 0xFFFF);
 		// Sign extension
 		if(imm >> 15)
 			imm |= 0xFFFF0000;

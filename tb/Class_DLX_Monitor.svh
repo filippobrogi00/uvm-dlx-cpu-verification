@@ -93,14 +93,12 @@ class Class_DLX_Monitor extends uvm_monitor;
 
     /* At every CC, check if the current instruction is a STORE, and if so,
        immediately signal the Screoboard to perform a check against the golden C model. */
-    // TODO: FIXME: Might be necessary to wait the NEXT CC for each instr. to be sure
-    // that the content has actually been memorized! (however, DRAM is combinational)
 
     /* Loop for all Sequences (programs) */
     forever begin
 
       // Wait for event to start monitoring current program STOREs
-      `uvm_info("RED", "[MONITOR] DEBUG: ================= PROGRAM MONITORING =================",
+      `uvm_info("BLUE", "[MONITOR] ================= PROGRAM MONITORING =================",
                 UVM_MEDIUM)
       event_monitor_start_sniff.wait_ptrigger();
       event_monitor_start_sniff.reset();
@@ -141,7 +139,7 @@ class Class_DLX_Monitor extends uvm_monitor;
           default: `uvm_info("RED", "[MONITOR] Unrecognized instruction!", UVM_MEDIUM)
         endcase
 `ifdef FAULT_INJECTION_CAMPAIGN
-				mismatchFlag = dlx_dut_iface.mismatchFlag;
+        current_instr_packet.mismatchFlag = dlx_dut_iface.mismatchFlag;
 `endif
         // Broadcast STORE instruction to subscribers (Scoreboard and CoverageTracker)
         `uvm_info("BLUE", "Current instruction:", UVM_MEDIUM)

@@ -83,6 +83,7 @@ module Module_topTestbench;
 
   // Active low global reset
   bit   globalRst_n;
+  bit   globalMismatchFlag;
   // Event for signaling that the current program has been loaded into IRAM by Driver.
   uvm_event event_random_program_loaded;
   // Event for signaling that the DUV has  finished executing the currently loaded program.
@@ -95,8 +96,6 @@ module Module_topTestbench;
    *  Synchronizes components
    */
   initial begin : PROC_ProgramExecution
-    $display("[%0t] DEBUG: PROC_ProgramExecution started", $time);
-
     /* Before doing anything else, create events and pass them to components via UVM DB */
     event_random_program_loaded = new("event_random_program_loaded");
     uvm_config_db#(uvm_event)::set(null, "*", "event_random_program_loaded", event_random_program_loaded);
@@ -113,12 +112,10 @@ module Module_topTestbench;
     global_handle = cpu_create();
     cpu_reset(global_handle);
     // Pass CPU handle for current program to components
-    uvm_config_db#(chandle)::set(null, "", "global_handle", global_handle);
+    uvm_config_db#(chandle)::set(null, "*", "global_handle", global_handle);
 
     /* Multiple programs (Sequences) execution loop */
     forever begin
-
-      `DEBUG("Dentro forever begin")
 
       /* DUV is in Reset state here */
 
@@ -137,25 +134,18 @@ module Module_topTestbench;
 
       // Run program on Golden Model:
       for (int i = 0; i < IRAM_DEPTH; i++) begin
-        // FIXME: Might be required to be after cpu_...
         // Wait one CC for the current instruction to execute on the DUV and
         // propagate its results to registers.
-        // Load and execute the current instruction on the Golden Model.
-        // if(i >= 3) begin
-          // DEBUG:
-        //`uvm_info("IRAM", $sformatf("Loading at %d = 0x%0h", i, dlx_toplevel.DLX_inst.bind_inst_IR.IR), UVM_LOW)
-        // cpu_load_instr(global_handle, i, dlx_toplevel.DLX_inst.bind_inst_IR.IR);
-        // DEBUG:
         #(CLKPERIOD);
         `uvm_info("BLUE", "Golden C Model pipeline status:", UVM_MEDIUM)
-        //cpu_get_iram_location_data(global_handle, i);
+        `ifndef FAULT_INJECTION_CAMPAIGN
         cpu_step(global_handle);
-        //end
+        `endif
       end
 
       /* Program finished executing here both on DUV and Golden Model */
 
-      // DEBUG:
+      // Useful prints
       `uvm_info("RED", "[TOP TESTBENCH]", UVM_MEDIUM)
       print_dram(dlx_toplevel.DLX_inst.DRAM_I.DRAM_mem);
       print_model_dram(global_handle);
@@ -166,12 +156,6 @@ module Module_topTestbench;
 
       // Signal Test that program finished execution and the next one can be loaded
       event_program_finished_execution.trigger();
-
-      // Reset all events before next program loading iteration
-      // #1; // wait to ensure Driver, Test and Monitor have started waiting
-      // event_random_program_loaded.reset();
-      // event_monitor_start_sniff.reset();
-      // event_program_finished_execution.reset();
 
     end
 
@@ -188,9 +172,18 @@ module Module_topTestbench;
     .PC_SIZE(PC_SIZE),
     .IR_SIZE(IR_SIZE)
   ) dlx_dut_iface (
+
+`ifdef FAULT_INJECTION_CAMPAIGN
+    // Inputs
+    .Clk (globalClk),
+    .nRst(globalRst_n),
+    .mismatchFlag(globalMismatchFlag)
+`else
     // Inputs
     .Clk (globalClk),
     .nRst(globalRst_n)
+
+`endif
   );
 
   // DUV plug-and-play instantiation
@@ -225,14 +218,13 @@ module Module_topTestbench;
     *  GLOBAL SINGLE-TIME SIMULATION PROCESS  *
     *******************************************/
 
+  static Class_CustomReportServer dlx_custom_report_server;
   initial begin : PROC_GlobalSimulation  // fault simulation-independent
 
     /* TERMINAL AND BASH INTERACTION */
     // Install custom report server used by UVM macros for cleaner messages
-    static Class_CustomReportServer dlx_custom_report_server = new();
+    dlx_custom_report_server = new();
     uvm_report_server::set_server(dlx_custom_report_server);
-
-    `uvm_info("RED", $sformatf("[%0t] DEBUG: PROC_GlobalSimulation started", $time), UVM_MEDIUM);
 
     /* Override number of Test runs to generate if specified from cmdline */
     // coverage off b
@@ -260,8 +252,6 @@ module Module_topTestbench;
 
     // Pass Virtual DRAM Probe interface Handle to Test->Environment->Scoreboard
     uvm_config_db#(virtual Iface_Probe_DRAM)::set(null, "*", "dlx_dram_iface", dlx_toplevel.DLX_inst.DRAM_I.bind_inst_DRAM);
-
-    `uvm_info("GREEN", $sformatf("[%0t] DEBUG: All config_db::set() calls done", $time), UVM_MEDIUM)
 
 `ifdef FAULT_INJECTION_CAMPAIGN
 
@@ -331,7 +321,6 @@ module Module_topTestbench;
     /**************************************
       * STANDARD (FAULT-FREE) SIMULATION  *
       *************************************/
-    `uvm_info("GREEN", $sformatf("[%0t] DEBUG: About to call run_test(Class_DLX_Test)", $time), UVM_MEDIUM)
     // Running single-time fault-free simulation test...
     run_test("Class_DLX_Test");
 

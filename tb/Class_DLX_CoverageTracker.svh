@@ -31,7 +31,6 @@ class Class_DLX_CoverageTracker extends uvm_subscriber #(Class_DLX_BaseSeqItem);
   // NOTE: "with function sample" => Covergroup parameterized with transaction item
   covergroup Covergroup_DLX with function sample (Class_DLX_BaseSeqItem current_instruction);
 
-    // TODO: DEFINE COVERPOINTS!
     itype_op: coverpoint current_instruction.random_instruction.itype.opcode iff (check_instr_type(
         current_instruction.random_instruction
     ) == I_TYPE) {

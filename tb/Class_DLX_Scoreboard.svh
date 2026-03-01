@@ -27,6 +27,16 @@ class Class_DLX_Scoreboard extends uvm_scoreboard;
   chandle global_handle;
   bit has_item;
 
+`ifdef FAULT_INJECTION_CAMPAIGN
+  string       injected_fault;
+  int          injected_value;
+
+  // Fault injection campaign counters
+  int unsigned total_transactions;  // Total transactions observed
+  int unsigned detected_faults;  // Transactions where mismatchFlag was high
+  bit          fault_detected_ever;  // Latched: was fault detected at any point?
+`endif  // FAULT_INJECTION_CAMPAIGN
+
   // STORE queue
   typedef struct {
     int unsigned elapsed_clocks;
@@ -47,20 +57,13 @@ class Class_DLX_Scoreboard extends uvm_scoreboard;
   function new(string name = "Class_DLX_Scoreboard", uvm_component parent = null);
     super.new(name, parent);
     error = 0;
-
 `ifdef FAULT_INJECTION_CAMPAIGN
-    string injected_fault;
-    int injected_value;
-
     // Fault injection campaign counters
-    int unsigned total_transactions   = 0;  // Total transactions observed
-    int unsigned detected_faults      = 0;  // Transactions where mismatchFlag was high
-    bit          fault_detected_ever  = 0;  // Latched: was fault detected at any point?
-
-    // Get current fault line and injected value from UVM DB variables set by top level
-    uvm_config_db#(string)::get(this, "", "current_fault", injected_fault);
-    uvm_config_db#(int)::get(this, "", "current_inj_value", injected_value);
+    total_transactions  = 0;  // Total transactions observed
+    detected_faults     = 0;  // Transactions where mismatchFlag was high
+    fault_detected_ever = 0;  // Latched: was fault detected at any point?
 `endif  // FAULT_INJECTION_CAMPAIGN
+
   endfunction
 
   // Analysis Port to receive data objects from other TB components
@@ -84,6 +87,17 @@ class Class_DLX_Scoreboard extends uvm_scoreboard;
       `uvm_fatal("Scoreboard", "Could not get handle to IR interface!")
     end
 
+
+`ifdef FAULT_INJECTION_CAMPAIGN
+    // Get current fault line and injected value from UVM DB variables set by top level
+    if (!uvm_config_db#(string)::get(this, "", "current_fault", injected_fault)) begin
+      `uvm_fatal("Class_DLX_Scoreboard", "Could not get \"current_fault\" variable from UVM DB!")
+    end
+    if (!uvm_config_db#(int)::get(this, "", "current_inj_value", injected_value)) begin
+      `uvm_fatal("Class_DLX_Scoreboard",
+                 "Could not get \"current_inj_value\" variable from UVM DB!")
+    end
+`endif
     // Instance the Analysis Port
     analysis_port_imp = new("analysis_port_imp", this);
   endfunction : build_phase
@@ -151,28 +165,6 @@ class Class_DLX_Scoreboard extends uvm_scoreboard;
     end
 
 `ifdef FAULT_INJECTION_CAMPAIGN
-    // TODO:
-    // when the fault is injected verify that the mismatch flag is high.
-    // If it is high the fault is detected, we can go to the next fault
-    // for each clock
-    // check mismatchFlag
-    // if is high fault detected
-
-    /** ALL THE FOLLOWING CODE NEEDS TO BE `IFDEFd  FAULT_INJECTION_CAMPAIGN
-     * 0) Define another DUV interface for the delayed DUV [ TOP TB ]
-     * 1) Instantiate another DUV inside top tb and connect the wrapper to it [ TOP TB ]
-     * 2) Create a delayed clock signal in the top tb to be delayed by some CCs (to be defined how many???) [ TOP TB ]
-     * 3) Connect the delayed clock to the Lockstep DUV (delayed DUV) by using the delayed clock [ TOP TB ]
-     * 4) Instantiate another Monitor to monitor the Lockstep DUV interface for transactions [ ENVIRONMENT ]
-     * 5) Make each monitor send also an ID of sort inside the packet to differentiate them [ MONITOR ]
-     * 5) Inside the scoreboard, compare the two most recent transactions, one coming from the original monitor,
-     * and the other one from the lockstep-monitoring one.  [SBOREBOARD]
-     * 6) Keep a counter to keep track of all transactions received and another for keeping the mismatchs, and
-     * increment the fault_coverage_counter if the two packets mismatch. In every case, increment the total transaction count
-     * (could maybe reuse the one already there)?
-     * 7) Print fault coverage. Points 6 and 7 very much like Processes_packets and num_errors flow.
-     *  */
-
 
     /***************************************************************************
      * FAULT INJECTION CAMPAIGN — mismatchFlag monitoring
@@ -186,24 +178,22 @@ class Class_DLX_Scoreboard extends uvm_scoreboard;
      ***************************************************************************/
     total_transactions++;
 
-    if (current_instr_flag.mismatchFlag === 1'b1) begin
-      detected_faults++;
+    if (current_instr_packet.mismatchFlag === 1'b1) begin
+      error++;
       if (!fault_detected_ever) begin
         fault_detected_ever = 1;
-        `uvm_info("FAULT_INJECTION",
-          $sformatf("[FAULT DETECTED] mismatchFlag asserted at transaction %0d | fault: %s | injected value: %0d",
-                    total_transactions, injected_fault, injected_value),
-          UVM_MEDIUM)
+        `uvm_info(
+            "FAULT_INJECTION",
+            $sformatf(
+                "[FAULT DETECTED] mismatchFlag asserted at transaction %0d | fault: %s | injected value: %0d",
+                total_transactions, injected_fault, injected_value), UVM_MEDIUM)
       end
     end
 
     // Publish detection status so the test/environment can act on it
     uvm_config_db#(bit)::set(null, "*", "fault_detected", fault_detected_ever);
-    uvm_config_db#(int unsigned)::set(null, "*", "total_transactions",  total_transactions);
-    uvm_config_db#(int unsigned)::set(null, "*", "detected_faults",     detected_faults);
-
-
-`else
+    uvm_config_db#(int unsigned)::set(null, "*", "total_transactions", total_transactions);
+    uvm_config_db#(int unsigned)::set(null, "*", "detected_faults", detected_faults);
 
 `endif
 
@@ -211,12 +201,12 @@ class Class_DLX_Scoreboard extends uvm_scoreboard;
     * Compare Expected vs DUV store address and value *
     ***************************************************/
 
+`ifndef FAULT_INJECTION_CAMPAIGN
     // Compare only if a STORE operation was taken from the list at the current cycle
     if (has_item == 1) begin
 
       // Print current STORE being checked
       `uvm_info("GREEN", $sformatf("Currently compared STORE: %s", curr_item.mnemonic), UVM_MEDIUM)
-
       // Compare STORE Address
       assert (curr_item.duv_addr ==? curr_item.golden_addr) begin
         // coverage off b
@@ -248,7 +238,7 @@ class Class_DLX_Scoreboard extends uvm_scoreboard;
       end
 
     end
-
+`endif
     // At each clock cycle, update elapsed_clocks for each STORE queue item
     foreach (store_queue[i]) begin
       store_queue[i].elapsed_clocks++;
@@ -262,6 +252,9 @@ class Class_DLX_Scoreboard extends uvm_scoreboard;
 
     // Update corresponding UVM DB
     uvm_config_db#(int)::set(null, "*", "processed_packets", processed_packets);
+
+    // Update current number of errors
+    uvm_config_db#(int)::set(null, "*", "num_errors", error);
 
   endfunction : write
 

@@ -1,125 +1,125 @@
-// Copyright (c) 2026 Filippo Brogi, Giuseppe Maganuco, Mateus Ferreira. All Rights Reserved.
+  // Copyright (c) 2026 Filippo Brogi, Giuseppe Maganuco, Mateus Ferreira. All Rights Reserved.
 
-`ifndef CLASS_SIMPLEREPORTSERVER_SVH
-`define CLASS_SIMPLEREPORTSERVER_SVH
+  `ifndef CLASS_CUSTOMREPORTSERVER_SVH
+  `define CLASS_CUSTOMREPORTSERVER_SVH
 
-`include "uvm_macros.svh"
-import uvm_pkg::*;
+  `include "uvm_macros.svh"
+  import uvm_pkg::*;
 
-class Class_SimpleReportServer extends uvm_report_server;
+  class Class_CustomReportServer extends uvm_report_server;
 
-  // Colors
-  typedef enum {
-    RED,
-    BOLD_RED,
-    GREEN,
-    BLUE,
-    YELLOW
-  } color_t;
+    // Colors
+    typedef enum {
+      RED,
+      BOLD_RED,
+      GREEN,
+      BLUE,
+      YELLOW
+    } color_t;
 
-  // ANSI color escape codes
-  string colors[color_t] = '{
-      RED         : "\033[0;31m",
-      BOLD_RED    : "\033[0;91m",
-      GREEN       : "\033[0;32m",
-      BLUE        : "\033[0;34m",
-      YELLOW      : "\033[0;33m"
-  };
+    // ANSI color escape codes
+    string colors[color_t] = '{
+        RED         : "\033[0;31m",
+        BOLD_RED    : "\033[0;91m",
+        GREEN       : "\033[0;32m",
+        BLUE        : "\033[0;34m",
+        YELLOW      : "\033[0;33m"
+    };
 
-  // ANSI escape code for returning to normal color
-  string ENDSTRING = "\033[0m";
+    // ANSI escape code for returning to normal color
+    string ENDSTRING = "\033[0m";
 
-  // Constructor (uvm_report_server has no parameters)
-  function new(string name = "Class_SimpleReportServer", uvm_component parent = null);
-    super.new();
-  endfunction
+    // Constructor (uvm_report_server has no parameters)
+    function new(string name = "Class_CustomReportServer", uvm_component parent = null);
+      super.new();
+    endfunction
 
-  // Override messsage composition function
-  virtual function string compose_message(uvm_severity severity, string name, string id,
-                                          string message, string filename, int line);
+    // Override messsage composition function
+    virtual function string compose_message(uvm_severity severity, string name, string id,
+                                            string message, string filename, int line);
 
-    // coverage off
-    // Just return the message body without hierarchy info
-    string formattedMessage = "";
+      // coverage off
+      // Just return the message body without hierarchy info
+      string formattedMessage = "";
 
-    // Always show FATAL, ERROR, WARNING with full details — never hide them
-    if (severity == UVM_FATAL) begin
-      return $sformatf(
-          "%s[UVM_FATAL] [%s] %s (%s:%0d)%s",
-          colors[BOLD_RED],
-          id,
-          message,
-          filename,
-          line,
-          ENDSTRING
-      );
-    end
+      // Always show FATAL, ERROR, WARNING with full details — never hide them
+      if (severity == UVM_FATAL) begin
+        return $sformatf(
+            "%s[UVM_FATAL] [%s] %s (%s:%0d)%s",
+            colors[BOLD_RED],
+            id,
+            message,
+            filename,
+            line,
+            ENDSTRING
+        );
+      end
 
-    if (severity == UVM_ERROR) begin
-      return $sformatf("%s[UVM_ERROR] [%s] %s (%s:%0d)%s", colors[RED], id, message, filename, line,
-                       ENDSTRING);
-    end
+      if (severity == UVM_ERROR) begin
+        return $sformatf("%s[UVM_ERROR] [%s] %s (%s:%0d)%s", colors[RED], id, message, filename, line,
+                        ENDSTRING);
+      end
 
-    if (severity == UVM_WARNING) begin
-      return $sformatf(
-          "%s[UVM_WARNING] [%s] %s (%s:%0d)%s",
-          colors[YELLOW],
-          id,
-          message,
-          filename,
-          line,
-          ENDSTRING
-      );
-    end
-
-
-    // Add ANSI escape code based on severity level
-    // NOTE: Severities are UVM_INFO, UVM_WARNING, UVM_ERROR, UVM_FATAL
-    case (id)
-      "GREEN":   formattedMessage = $sformatf("%s%s", colors[GREEN], message);
-      "BLUE":    formattedMessage = $sformatf("%s%s", colors[BLUE], message);
-      "YELLOW":  formattedMessage = $sformatf("%s%s", colors[YELLOW], message);
-      "RED":     formattedMessage = $sformatf("%s%s", colors[RED], message);
-      "BOLDRED": formattedMessage = $sformatf("%s%s", colors[BOLD_RED], message);
-    endcase
-
-    // At the end, add ANSI for returning to normal and newline
-    formattedMessage = $sformatf("%s%s", formattedMessage, ENDSTRING);
-
-    // coverage on
-
-    return formattedMessage;
-  endfunction
+      if (severity == UVM_WARNING) begin
+        return $sformatf(
+            "%s[UVM_WARNING] [%s] %s (%s:%0d)%s",
+            colors[YELLOW],
+            id,
+            message,
+            filename,
+            line,
+            ENDSTRING
+        );
+      end
 
 
-  // virtual function void execute_report_message(uvm_report_message report_message,
-  //                                              string composed_message);
-  //   // Always call parent for FATAL/ERROR — ensures $fatal/$finish is triggered
-  //   super.execute_report_message(report_message, composed_message);
-  // endfunction : execute_report_message
+      // Add ANSI escape code based on severity level
+      // NOTE: Severities are UVM_INFO, UVM_WARNING, UVM_ERROR, UVM_FATAL
+      case (id)
+        "GREEN":   formattedMessage = $sformatf("%s%s", colors[GREEN], message);
+        "BLUE":    formattedMessage = $sformatf("%s%s", colors[BLUE], message);
+        "YELLOW":  formattedMessage = $sformatf("%s%s", colors[YELLOW], message);
+        "RED":     formattedMessage = $sformatf("%s%s", colors[RED], message);
+        "BOLDRED": formattedMessage = $sformatf("%s%s", colors[BOLD_RED], message);
+      endcase
+
+      // At the end, add ANSI for returning to normal and newline
+      formattedMessage = $sformatf("%s%s", formattedMessage, ENDSTRING);
+
+      // coverage on
+
+      return formattedMessage;
+    endfunction
 
 
-  /* Redefined message reporting functions */
-  //static function void uvm_report_green(string message);
-  //  `uvm_info("GREEN", message, UVM_MEDIUM)
-  //endfunction
+    // virtual function void execute_report_message(uvm_report_message report_message,
+    //                                              string composed_message);
+    //   // Always call parent for FATAL/ERROR — ensures $fatal/$finish is triggered
+    //   super.execute_report_message(report_message, composed_message);
+    // endfunction : execute_report_message
 
-  //static function void uvm_report_blue(string message);
-  //  `uvm_info("BLUE", message, UVM_MEDIUM)
-  //endfunction
 
-  //static function void uvm_report_yellow(string message);
-  //  `uvm_info("YELLOW", message, UVM_MEDIUM)
-  //endfunction
+    /* Redefined message reporting functions */
+    //static function void uvm_report_green(string message);
+    //  `uvm_info("GREEN", message, UVM_MEDIUM)
+    //endfunction
 
-  //static function void uvm_report_red(string message);
-  //  `uvm_info("RED", message, UVM_MEDIUM)
-  //endfunction
+    //static function void uvm_report_blue(string message);
+    //  `uvm_info("BLUE", message, UVM_MEDIUM)
+    //endfunction
 
-  //static function void uvm_report_bold_red(string message);
-  //  `uvm_info("BOLDRED", message, UVM_MEDIUM)
-  //endfunction
+    //static function void uvm_report_yellow(string message);
+    //  `uvm_info("YELLOW", message, UVM_MEDIUM)
+    //endfunction
 
-endclass
+    //static function void uvm_report_red(string message);
+    //  `uvm_info("RED", message, UVM_MEDIUM)
+    //endfunction
 
-`endif  // CLASS_SIMPLEREPORTSERVER_SVH
+    //static function void uvm_report_bold_red(string message);
+    //  `uvm_info("BOLDRED", message, UVM_MEDIUM)
+    //endfunction
+
+  endclass
+
+  `endif  // CLASS_SIMPLEREPORTSERVER_SVH

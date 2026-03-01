@@ -16,12 +16,12 @@ module Module_DLX_Wrapper #(
   DLX
 `endif
   `ifndef POSTSYN_SIMULATION
-    `ifndef FAULT_INJECTION_CAMPAIGN
+    // `ifndef FAULT_INJECTION_CAMPAIGN
       #(
           .IR_SIZE   (IR_SIZE),
           .PC_SIZE   (PC_SIZE)
         )
-    `endif // FAULT_INJECTION_CAMPAIGN
+    // `endif // FAULT_INJECTION_CAMPAIGN
   `endif // POSTSYN_SIMULATION
    DLX_inst ( // WARN: PARSER COMMENT, DO NOT CHANGE/REMOVE
       // Inputs

@@ -44,89 +44,114 @@ begin -- IRam_Bhe
   -- type   : combinational
   -- inputs : Rst
   -- outputs: IRAM_mem
-  FILL_MEM_P : process (nRst)
+  -- FILL_MEM_P : process (nRst)
 
-    -- Assembly file related constants
-    file asm_fp                        : text;
-    constant FILENAME_ASM_BASIC        : string  := "../src/programs/test.asm"; -- modified by script
-    constant FILENAME_ASM_BASIC_LENGTH : integer := 14;                         -- modified by script
-    variable asm_line                  : line;
-    variable asm_string                : string(1 to 3);
-    type type_nop_array is array(natural range 0 to FILENAME_ASM_BASIC_LENGTH - 1) of std_logic;
-    variable NopsArray                 : type_nop_array;
+  -- -- Assembly file related constants
+  -- file asm_fp                        : text;
+  -- constant FILENAME_ASM_BASIC        : string  := "../src/programs/test.asm"; -- modified by script
+  -- constant FILENAME_ASM_BASIC_LENGTH : integer := 14;                         -- modified by script
+  -- variable asm_line                  : line;
+  -- variable asm_string                : string(1 to 3);
+  -- type type_nop_array is array(natural range 0 to FILENAME_ASM_BASIC_LENGTH - 1) of std_logic;
+  -- variable NopsArray                 : type_nop_array;
 
-    -- Memory file related constants
-    file mem_fp                        : text;
-    constant FILENAME_MEM_BASIC        : string  := "../src/programs/test.bin.mem"; -- modified by script
-    constant FILENAME_MEM_BASIC_LENGTH : integer := 6;                              -- modified by script
-    variable file_line                 : line;
-    variable tmp_data_u                : std_logic_vector(I_SIZE - 1 downto 0);
+  -- -- Memory file related constants
+  -- file mem_fp                        : text;
+  -- constant FILENAME_MEM_BASIC        : string  := "../src/programs/test.bin.mem"; -- modified by script
+  -- constant FILENAME_MEM_BASIC_LENGTH : integer := 6;                              -- modified by script
+  -- variable file_line                 : line;
+  -- variable tmp_data_u                : std_logic_vector(I_SIZE - 1 downto 0);
 
-    variable mem_file_index            : integer := 0;
-    variable iram_index                : integer := 0;
-    variable nop_array_index           : integer := 0;
+  -- variable mem_file_index            : integer := 0;
+  -- variable iram_index                : integer := 0;
+  -- variable nop_array_index           : integer := 0;
 
-  begin -- process FILL_MEM_P
-    if (nRst = '0') then
+  -- begin -- process FILL_MEM_P
+  --   if (nRst = '0') then
 
-      file_open(asm_fp, FILENAME_ASM_BASIC, READ_MODE);
-      LOOP_AsmFile : for i in 0 to FILENAME_ASM_BASIC_LENGTH - 1 loop
+  -- file_open(asm_fp, FILENAME_ASM_BASIC, READ_MODE);
+  -- LOOP_AsmFile : for i in 0 to FILENAME_ASM_BASIC_LENGTH - 1 loop
 
-        readline(asm_fp, asm_line);
+  --   readline(asm_fp, asm_line);
 
-        -- Skip comments and empty lines in the ASM program
-        if asm_line.all'length = 0 or asm_line.all(1) = '#' then
-          next LOOP_AsmFile; -- continue;
-        end if;
+  --   -- Skip comments and empty lines in the ASM program
+  --   if asm_line.all'length = 0 or asm_line.all(1) = '#' then
+  --     next LOOP_AsmFile; -- continue;
+  --   end if;
 
-        -- hread(asm_line, asm_data);
-        asm_string := asm_line.all(1 to 3);
+  --   -- hread(asm_line, asm_data);
+  --   asm_string := asm_line.all(1 to 3);
 
-        -- if NOP encountered, set element to 1
-        if asm_string = "nop" or asm_string = "NOP" then
-          NopsArray(i) := '1';
-        end if;
+  --   -- if NOP encountered, set element to 1
+  --   if asm_string = "nop" or asm_string = "NOP" then
+  --     NopsArray(i) := '1';
+  --   end if;
 
-      end loop LOOP_AsmFile;
-      file_close(asm_fp);
-      file_open(mem_fp, FILENAME_MEM_BASIC, READ_MODE);
-      LOOP_BasicFillMem : for l in 0 to FILENAME_MEM_BASIC_LENGTH - 1 loop
+  -- end loop LOOP_AsmFile;
+  -- file_close(asm_fp);
+  -- file_open(mem_fp, FILENAME_MEM_BASIC, READ_MODE);
 
-        -- Read the line
-        readline(mem_fp, file_line);
+  -- LOOP_BasicFillMem : for l in 0 to FILENAME_MEM_BASIC_LENGTH - 1 loop
 
-        -- Handle non-empty lines (both non-NOP instructions and single NOPs)
-        if file_line.all'length /= 0 then
-          -- Convert into data
-          hread(file_line, tmp_data_u);
-          -- Insert
-          IRAM_mem(iram_index) <= tmp_data_u;
-          -- Increment indexes
-          mem_file_index  := mem_file_index + 1;
-          iram_index      := iram_index + 1;
-          nop_array_index := nop_array_index + 1;
+  --   -- Read the line
+  --   readline(mem_fp, file_line);
 
-          -- Handle empty lines: insert the streak of NOPs into IRAM
-        else
-          -- Insert NOP streak
-          while nop_array_index < FILENAME_ASM_BASIC_LENGTH and
-            NOPsArray(nop_array_index) = '1' loop
+  --   -- Handle non-empty lines (both non-NOP instructions and single NOPs)
+  --   if file_line.all'length /= 0 then
+  --     -- Convert into data
+  --     hread(file_line, tmp_data_u);
+  --     -- Insert
+  --     IRAM_mem(iram_index) <= tmp_data_u;
+  --     -- Increment indexes
+  --     mem_file_index  := mem_file_index + 1;
+  --     iram_index      := iram_index + 1;
+  --     nop_array_index := nop_array_index + 1;
 
-            IRAM_mem(iram_index) <= X"54000000";
-            iram_index      := iram_index + 1;
-            nop_array_index := nop_array_index + 1;
-          end loop;
+  --     -- Handle empty lines: insert the streak of NOPs into IRAM
+  --   else
+  --     -- Insert NOP streak
+  --     while nop_array_index < FILENAME_ASM_BASIC_LENGTH and
+  --       NOPsArray(nop_array_index) = '1' loop
 
-          mem_file_index := mem_file_index + 1;
-        end if;
+  --       IRAM_mem(iram_index) <= X"54000000";
+  --       iram_index      := iram_index + 1;
+  --       nop_array_index := nop_array_index + 1;
+  --     end loop;
 
-      end loop LOOP_BasicFillMem;
-      file_close(mem_fp);
+  --     mem_file_index := mem_file_index + 1;
+  --   end if;
 
-      -- When firmware is loaded into IRAM, start outputting values (avoid metavalues)
+  -- end loop LOOP_BasicFillMem;
+  -- file_close(mem_fp);
+
+  --     -- When firmware is loaded into IRAM, start outputting values (avoid metavalues)
+  --     FIRMWARE_LOADED <= '1';
+  --   end if;
+
+  -- end process FILL_MEM_P;
+  -- OPTION 1
+  -- MyBasicLoop : process (nRst)
+  -- begin
+  --   -- Fill the memory with NOPs at reset
+  --   if nRst = '0' then
+  --     LOOP_FillWithNOPs : for i in 0 to RAM_DEPTH - 1 loop
+  --       IRAM_mem(i) <= X"54000000"; -- NOP
+  --     end loop;
+
+  --     -- After filling, signal FIRMWARE_LOADED = '1'
+  --     FIRMWARE_LOADED <= '1';
+
+  --   end if;
+  -- end process;
+
+  -- OPTION 2
+  GenerateEmptyIRAM : for i in 0 to RAM_DEPTH - 1 generate
+    IRAM_mem(i) <= X"54000000"; -- NOP
+
+    AssertFIRMWARE_LOADED : if i = RAM_DEPTH - 1 generate
       FIRMWARE_LOADED <= '1';
-    end if;
+    end generate;
 
-  end process FILL_MEM_P;
+  end generate;
 
 end IRam_Bhe;

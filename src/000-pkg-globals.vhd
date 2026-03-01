@@ -34,7 +34,7 @@ package myTypes is
 	constant DLX_RAM_SIZE   : integer := 32;
 
 	-- IRAM
-	constant DLX_IRAM_DEPTH : integer := 10240;
+	constant DLX_IRAM_DEPTH : integer := 128;
 
 	-- DRAM
 	constant DLX_DRAM_DEPTH : integer := 48;

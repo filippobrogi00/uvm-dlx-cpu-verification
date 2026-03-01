@@ -53,12 +53,6 @@ class Class_DLX_Initialization_Sequence extends uvm_sequence #(Class_DLX_BaseSeq
    */
   virtual task body();
 
-    // DEBUG:
-    // `uvm_info("BLUE",
-    //           $sformatf(
-    //               "[ORI SEQ] Generating %0d ORI instructions to initialize registers r1–r%0d",
-    //               DLX_RF_NUMREGS - 1, DLX_RF_NUMREGS - 1), UVM_MEDIUM)
-
     // Generate ORI instrucrtions for registers R1-R31
     for (int i = 0; i < DLX_RF_NUMREGS; i++) begin
 
@@ -77,11 +71,6 @@ class Class_DLX_Initialization_Sequence extends uvm_sequence #(Class_DLX_BaseSeq
       ori_instr.random_instruction.itype.rd     = i;  // destination register Ri
       ori_instr.random_instruction.itype.rs1    = 0;  // source register always R0
       ori_instr.random_instruction.itype.imm    = rand_imm;  // random immediate value
-
-      // DEBUG:
-      // `uvm_info("BLUE", $sformatf(
-      //           "[ORI SEQ] ori r%0d, r0, #0x%04h  →  RF[%0d] = 0x%04h", rd, rand_imm, rd, rand_imm
-      //           ), UVM_HIGH)
 
       // Signal sequeencer to send next item
       finish_item(ori_instr);

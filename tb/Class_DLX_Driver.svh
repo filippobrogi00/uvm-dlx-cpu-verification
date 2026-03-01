@@ -109,8 +109,12 @@ class Class_DLX_Driver extends uvm_driver #(Class_DLX_BaseSeqItem);
     // Get current fault from UVM DB variable
     string current_fault;
     int    current_inj_value;
-    uvm_config_db#(string)::get(this, "", "current_fault", current_fault);
-    uvm_config_db#(int)::get(this, "", "current_inj_value", current_inj_value);
+    if (!uvm_config_db#(string)::get(this, "", "current_fault", current_fault)) begin
+      `uvm_fatal("Class_DLX_Driver", "Could not get \"current_fault\" variable from UVM DB!")
+    end
+    if (!uvm_config_db#(int)::get(this, "", "current_inj_value", current_inj_value)) begin
+      `uvm_fatal("Class_DLX_Driver", "Could not get \"current_inj_value\" variable from UVM DB!")
+    end
     uvm_hdl_force(current_fault, current_inj_value);
     `uvm_info("BLUE", $sformatf(
               "Injected fault stuck-at-%0d on %s", current_inj_value, current_fault), "UVM_MEDIUM");
@@ -123,9 +127,7 @@ class Class_DLX_Driver extends uvm_driver #(Class_DLX_BaseSeqItem);
 
     /* Store program with additional DLX_RF_NUMREGS STORE instructions at the end. */
     forever begin
-      // DEBUG:
-      logic        [31:0] readback;
-      int unsigned        golden_model_instr_bits;
+      int unsigned golden_model_instr_bits;
 
       // Get global handle from UVM DB
       if (!uvm_config_db#(chandle)::get(this, "", "global_handle", global_handle)) begin
@@ -137,11 +139,6 @@ class Class_DLX_Driver extends uvm_driver #(Class_DLX_BaseSeqItem);
 
       /* Load currently generated instruction into the location, and
          load the same instruction also into the C Model's IRAM. */
-      // FIXME: If not working, use force + release
-      // (maybe release after the whole program has been executed).
-      // dlx_iram_iface.IRAM_mem[current_iram_loc] = current_instruction.random_instruction.bits;
-      // uvm_hdl_deposit($sformatf(dlx_iram_iface.IRAM_mem[current_iram_loc]),
-      //                 current_instruction.random_instruction.bits);
 
       // DUV Load
       if (!uvm_hdl_deposit(
@@ -154,51 +151,15 @@ class Class_DLX_Driver extends uvm_driver #(Class_DLX_BaseSeqItem);
         `uvm_fatal("[DRIVER]", $sformatf("Failed to deposit IRAM_mem(%0d)", current_iram_loc))
       end
 
-      // Golden Model load
+      // Load e the current instruction also on the Golden Model.
       $cast(golden_model_instr_bits, current_instruction.random_instruction.bits);
       cpu_load_instr(global_handle, current_iram_loc, golden_model_instr_bits);
-
-      // DEBUG:
-      // `uvm_info("RED", $sformatf(
-      //           "[DRIVER] CURRENT INSTR PACKET CONTAINS: %s",
-      //           get_instr_mnemonic(
-      //               current_instruction.random_instruction
-      //           )
-      //           ), UVM_MEDIUM)
-
-      // // DEBUG: Read back to verify deposit worked
-      // // Check able to read
-      // if (!uvm_hdl_read(
-      //         $sformatf(
-      //             "/Module_topTestbench/dlx_toplevel/DLX_inst/IRAM_I/IRAM_mem(%0d)",
-      //             current_iram_loc
-      //         ),
-      //         readback
-      //     )) begin
-      //   `uvm_info("RED", $sformatf("[DRIVER] Failed to read back IRAM_mem(%0d)", current_iram_loc),
-      //             UVM_MEDIUM)
-      // end else begin
-      //   `uvm_info("GREEN", $sformatf("[DRIVER] CORRECTLY read back IRAM_mem(%0d)", current_iram_loc
-      //             ), UVM_MEDIUM)
-      // end
-      // // Check correctt value
-      // if (readback !== current_instruction.random_instruction.bits) begin
-      //   `uvm_info("RED", $sformatf(
-      //                        "[DRIVER] MISMATCH at IRAM_mem(%0d): wrote 0x%08h, read back 0x%08h",
-      //                        current_iram_loc, current_instruction.random_instruction.bits,
-      //                        readback), UVM_MEDIUM)
-      // end else begin
-      //   `uvm_info("GREEN", $sformatf(
-      //             "[DRIVER] Verified IRAM_mem(%0d) = 0x%08h ✓", current_iram_loc, readback),
-      //             UVM_MEDIUM)
-      // end
 
       /* Output to terminal the currently generated line, both as hexadecimal and mnemonic */
       print_iram_location_data(dlx_iram_iface.IRAM_mem, current_iram_loc);
 
       // If program has been completely loaded into memory (last location reached):
       if (current_iram_loc == IRAM_DEPTH - 1) begin
-        `uvm_info("RED", "[DRIVER] DEBUG: TRIGGERED EVENT", UVM_MEDIUM)
         // Reset IRAM location for next program loading
         current_iram_loc = 0;
 
@@ -209,23 +170,6 @@ class Class_DLX_Driver extends uvm_driver #(Class_DLX_BaseSeqItem);
         // Signal that current program has been loaded
         `uvm_info("RED", "DRIVER LOADED PROGRAM", UVM_MEDIUM)
         event_random_program_loaded.trigger();
-
-
-        /* DEBUG: After loading print the entire IRAM */
-        print_iram(dlx_iram_iface.IRAM_mem);
-
-        // Before loading the next program, wait for the DUV to finish executing the current one
-        // `uvm_info("RED", "DRIVER WAITING FOR PROGRAM TO EXECUTE", UVM_MEDIUM)
-        // event_program_finished_execution.wait_ptrigger();
-
-        // When finished, release every value before forcing them again
-        // for (int j = 0; j < IRAM_DEPTH - 1; j++) begin
-        //   uvm_hdl_release(string'(dlx_iram_iface.IRAM_mem[j]));
-        // end
-
-        // Reset both signals for next iteration
-        // event_random_program_loaded.reset();
-        // event_program_finished_execution.reset();
 
       end else begin
         // If not, continue filling the memory

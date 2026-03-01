@@ -125,6 +125,8 @@ architecture dlx_rtl of DLX_lockstep is
   -- Signals Declaration
   ----------------------------------------------------------------
 
+  signal global_nRst: std_logic;  -- obtained with lockstep
+
   signal IR            : std_logic_vector(IR_SIZE - 1 downto 0);
   signal PC            : std_logic_vector(PC_SIZE - 1 downto 0);
   signal IRam_DOut     : std_logic_vector(IR_SIZE - 1 downto 0);
@@ -205,14 +207,14 @@ architecture dlx_rtl of DLX_lockstep is
   signal d_DRAM_DATA_main  : std_logic_vector(IR_SIZE - 1 downto 0);
 
 begin -- DLX
-
+  global_nRst <= not((not (nRst)) or MismatchFlag_out);
   ----------------------------------------------------------------
   -- Main DATAPATH instantiation
   ----------------------------------------------------------------
   DATAPATH_Inst : component DATAPATH
     port map(
       CLK             => Clk,
-      nRst            => nRst,
+      nRst            => global_nRst,
       DP_to_DLX_PC    => PC_BUS,
       DLX_PC_to_DP    => PC,
       DLX_IR_to_DP    => IR,
@@ -248,9 +250,9 @@ begin -- DLX
   ----------------------------------------------------------------
   -- IR Register
   ----------------------------------------------------------------
-  IR_P : process (Clk, nRst) is
+  IR_P : process (Clk, global_nRst) is
   begin
-    if (nRst = '0') then
+    if (global_nRst = '0') then
       IR <= (others => '0');
     elsif (Clk'event and Clk = '1') then
       if (IR_LATCH_EN_i = '1') then
@@ -262,9 +264,9 @@ begin -- DLX
   ----------------------------------------------------------------
   -- PC Register
   ----------------------------------------------------------------
-  PC_P : process (Clk, nRst) is
+  PC_P : process (Clk, global_nRst) is
   begin
-    if (nRst = '0') then
+    if (global_nRst = '0') then
       PC <= (others => '0');
     elsif (Clk'event and Clk = '1') then
       if (PC_LATCH_EN_i = '1') then
@@ -279,7 +281,7 @@ begin -- DLX
   CU_I : component dlx_cu
     port map(
       Clk             => Clk,
-      nRst            => nRst,
+      nRst            => global_nRst,
       IR_IN           => IRam_DOut,
       IR_LATCH_EN     => IR_LATCH_EN_i,
       NPC_LATCH_EN    => NPC_LATCH_EN_i,
@@ -313,7 +315,7 @@ begin -- DLX
       RAM_DEPTH => DLX_IRAM_DEPTH
     )
     port map(
-      nRst => nRst,
+      nRst => global_nRst,
       Addr => PC_to_IRAM,
       Dout => IRam_DOut
     );
@@ -327,7 +329,7 @@ begin -- DLX
       RAM_DEPTH => DLX_DRAM_DEPTH
     )
     port map(
-      nRst    => nRst,
+      nRst    => global_nRst,
       DRAM_WE => DRAM_WE_i,
       DRAM_RE => LMD_LATCH_EN_i,
       DataIN  => DRAM_DATAIN_i,
@@ -341,9 +343,9 @@ begin -- DLX
   --   and the main datapath outputs are delayed by 1 cycle as well,
   --   so both are aligned in time for comparison.
   ----------------------------------------------------------------
-  LOCKSTEP_DELAY_P : process (Clk, nRst) is
+  LOCKSTEP_DELAY_P : process (Clk, global_nRst) is
   begin
-    if (nRst = '0') then
+    if (global_nRst = '0') then
       -- Delayed control signals
       d_IR_LATCH_EN     <= '0';
       d_NPC_LATCH_EN    <= '0';
@@ -408,9 +410,9 @@ begin -- DLX
   -- (or an extra signal) because it is a custom type.
   -- It is already handled inside the process above via d_ALU_OPCODE.
   -- We need a separate signal for the aluOp delayed type:
-  LOCKSTEP_ALUOP_P : process (Clk, nRst) is
+  LOCKSTEP_ALUOP_P : process (Clk, global_nRst) is
   begin
-    if (nRst = '0') then
+    if (global_nRst = '0') then
       d_ALU_OPCODE <= NOP; -- assumes aluOp has a default/reset
     elsif (Clk'event and Clk = '1') then
       d_ALU_OPCODE <= ALU_OPCODE_i;
@@ -423,7 +425,7 @@ begin -- DLX
   DATAPATH_SHADOW : component DATAPATH
     port map(
       CLK             => Clk,
-      nRst            => nRst,
+      nRst            => global_nRst,
       DP_to_DLX_PC    => PC_BUS_shadow,
       DLX_PC_to_DP    => d_PC,
       DLX_IR_to_DP    => d_IR,
@@ -454,10 +456,10 @@ begin -- DLX
 	----------------------------------------------------------------
 	-- Mismatch Detection with startup inhibit
 	----------------------------------------------------------------
-	MISMATCH_P : process (Clk, nRst) is
+	MISMATCH_P : process (Clk, global_nRst) is
 		variable startup_cnt : integer range 0 to 7 := 0;  -- inhibit for first N cycles
 	begin
-		if (nRst = '0') then
+		if (global_nRst = '0') then
 			MismatchFlag_out <= '0';
 			startup_cnt      := 0;
 		elsif (Clk'event and Clk = '1') then
