@@ -1,16 +1,10 @@
-# Step 3
+# Step 4
 
 ## Project Structure
-`IFID` contains the (Fetch + Decode) testbench.
-`EX` contains the Execute Stage testbench.
-`MEMWB` contains the (Memory + Write Back) testbench.
-`CU` contains the Control Unit testbench.
-
-Inside each one, there are 3 folders:
 - `sim`: Contains scripts for automated compilation & simulation. The testbench can be compiled by running `./run.sh`.
-- `src`: Contains source (VHDL) designs to verify (DUV).
+- `src`: Contains source (VHDL) design to verify (DUV). For this final step, it was a RISC DLX-like CPU.
 - `tb`: Contains SystemVerilog UVM testbench files for DUV.
-- `syn`: Contains the synthesized DLX netlist and its hardened Lockstep variant.
+- `syn`: Contains the synthesized DLX netlist and its hardened Lockstep variant, and synthesis scripts.
 
 ## Folders and code notation
 The following rules were adopted while developing the project, and especially the code, to make it more readable, hopefully!
