@@ -12,6 +12,7 @@ The second task was to first design a hardened Dual-Core LockStep (DCLS) DLX var
 - `src`: Contains source (VHDL) design to verify (DUV). For this final step, it was a RISC DLX-like CPU.
 - `tb`: Contains SystemVerilog UVM testbench files for DUV.
 - `syn`: Contains the synthesized DLX netlist and its hardened Lockstep variant, and synthesis scripts.
+- `img`: Contains Testbench images.
 
 ## Folders and code notation
 The following rules were adopted while developing the project, and especially the code, to make it more readable, hopefully!
