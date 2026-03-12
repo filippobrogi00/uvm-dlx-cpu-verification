@@ -1,16 +1,17 @@
-# Step 3
+# DLX CPU UVM Verification Testbench
+
+## Description
+The project task was to verify the previously developed DLX CPU (https://github.com/filippobrogi00/DLX_CPU) by using a UVM Testbench.
+
+The second task was to first design a hardened Dual-Core LockStep (DCLS) DLX variant, and then perform a fault injection campaign (integrated inside the UVM Testbench) to compute the overall Fault Coverage.
+
+
 
 ## Project Structure
-`IFID` contains the (Fetch + Decode) testbench.
-`EX` contains the Execute Stage testbench.
-`MEMWB` contains the (Memory + Write Back) testbench.
-`CU` contains the Control Unit testbench.
-
-Inside each one, there are 3 folders:
 - `sim`: Contains scripts for automated compilation & simulation. The testbench can be compiled by running `./run.sh`.
-- `src`: Contains source (VHDL) designs to verify (DUV).
+- `src`: Contains source (VHDL) design to verify (DUV). For this final step, it was a RISC DLX-like CPU.
 - `tb`: Contains SystemVerilog UVM testbench files for DUV.
-- `syn`: Contains the synthesized DLX netlist and its hardened Lockstep variant.
+- `syn`: Contains the synthesized DLX netlist and its hardened Lockstep variant, and synthesis scripts.
 
 ## Folders and code notation
 The following rules were adopted while developing the project, and especially the code, to make it more readable, hopefully!
@@ -68,6 +69,25 @@ When fault simulating, `vsim` is run as many times as the number of faults insid
 The files `gen_fault_file.sh` and `gen_fault_file.do` are responsible for the generation of the stuck-at fault list to be applied to the testbench. `gen_fault_file.do` is able to be executed in the same command as the simulation as long as the right environment variables are set, but generating the file more than once is undesireable, so `gen_fault_file.sh` serves as a wrapper for `gen_fault_file.do`. While the script works with RTL netlists, it was designed to work with post-synthesis netlists.
 
 ## Testbench organization
+
+The following images show the overall Testbench organization:
+<p align="center">
+  <img src="img/UVM_Arch.png" style="width:60%;"><br>
+  <em>Testbench Architecture</em>
+</p>
+<br>
+<p align="center">
+  <img src="img/UVM_Workflow.png" style="width:60%;"><br>
+  <em>Testbench Workflow</em>
+</p>
+<br>
+<p align="center">
+  <img src="img/UVM_Sync.png" style="width:60%;"><br>
+  <em>Testbench Synchronization</em>
+</p>
+
+
+A detailed explanation of every Testbench component follows:
 - **Sequence Items, Policies and Constraints**: Inside `tb/SequenceItems` there are a Constraints Classes for each instruction type, along with a Policy Class to function as a link between the currently instantiated Sequence Item object and the one inside the Class (`this`), and a Base Sequence Item Class, which defines a list of constraints to be applied to the Sequence Item.
 
 - **Sequences**: Inside `tb/Sequences` there are 3 types of Sequences used together to form random programs to be fed to the DUV DLX CPU. An `Initialization` Sequence is composed of `ori` instructions, in order to load every CPU register with a random content before executing the program. The `RandomProgram` Sequence is then started, and it is composed of randomly generated instructions, and finally the `STORE` Sequence is composed of `sw` instructions to store every register value, after the execution of the program, into a Data Memory location for later comparison with the corresponding Golden Model result.
@@ -98,3 +118,9 @@ An Environment simply wraps the Agent, Scoreboard and Coverage Collector togethe
 
 - **Golden Model**: The Golden C Model, composed of the model itself, a compiler to convert assembly programs into the corresponding in-memory bit representations, a debugger ironically called `basicallyGDB`, some self tests, includes, and some handwritten assembly programs.
 The model executes instructions flowing into its pipeline by handling them in a reverse order, mimicking the DUV organization by having indexable IRAM and DRAM data structures in which the program gets loaded and results are then read from.
+
+
+More detailed information can be found in `Technical Report.pdf`.
+
+## License
+This project is licensed under the MIT License - see the LICENSE file for details.

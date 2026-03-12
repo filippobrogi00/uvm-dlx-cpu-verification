@@ -16,3 +16,4 @@ work/
 */*.ini
 .vscode
 vhdl_ls.toml
+*/vhdl_ls.toml
