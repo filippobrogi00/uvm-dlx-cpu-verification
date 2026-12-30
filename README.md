@@ -89,7 +89,7 @@ The following images show the overall Testbench organization:
 
 
 A detailed explanation of every Testbench component follows:
-- **Sequence Items, Policies and Constraints**: Inside `tb/SequenceItems` there are a Constraints Classes for each instruction type, along with a Policy Class to function as a link between the currently instantiated Sequence Item object and the one inside the Class (`this`), and a Base Sequence Item Class, which defines a list of constraints to be applied to the Sequence Item.
+- **Sequence Items, Policies and Constraints**: Inside `tb/SequenceItems` there are a Constraints Classes for each instruction type, along with a Policy Class to function as a link between the currently instantiated Sequence Item object and the one inside the Class (`this`), and a Base Sequence Item Class, which defines a list of constraints to be applied to the Sequence Item. This approach follows John Dickol's paper on randomization policy classes [[1]](#references).
 
 - **Sequences**: Inside `tb/Sequences` there are 3 types of Sequences used together to form random programs to be fed to the DUV DLX CPU. An `Initialization` Sequence is composed of `ori` instructions, in order to load every CPU register with a random content before executing the program. The `RandomProgram` Sequence is then started, and it is composed of randomly generated instructions, and finally the `STORE` Sequence is composed of `sw` instructions to store every register value, after the execution of the program, into a Data Memory location for later comparison with the corresponding Golden Model result.
 
@@ -122,6 +122,9 @@ The model executes instructions flowing into its pipeline by handling them in a 
 
 
 More detailed information can be found in `Technical Report.pdf`.
+
+## References
+[1] J. Dickol, "[SystemVerilog Constraint Layering via Reusable Randomization Policy Classes](https://dvcon-proceedings.org/wp-content/uploads/systemverilog-constraint-layering-via-reusable-randomization-policy-classes.pdf)", DVCon US, 2015. This is the paper that section 2.0.1 of `Technical Report.pdf` refers to.
 
 ## License
 This project is licensed under the MIT License - see the LICENSE file for details.
